@@ -3,6 +3,7 @@ package com.example.mykeyboard
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
@@ -98,7 +99,7 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        addKey(row, "☷", 1f) { performContextMenuAction(android.R.id.selectAll) }
+        addKey(row, "⚙", 1f) {\n            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))\n        }
         addKey(row, "📋", 1f) { pasteClipboard() }
         addKey(row, "😊", 1f) { emojiOpen = !emojiOpen; symbolsMode = false; renderKeyboard() }
         addKey(row, if (isEnglish) "EN" else "RU", 1f) {
