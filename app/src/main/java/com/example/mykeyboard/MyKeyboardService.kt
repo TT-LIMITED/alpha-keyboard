@@ -229,8 +229,7 @@ class MyKeyboardService : InputMethodService() {
                 else refreshSuggestionRow()
             }
         }
-        if (includeShift) addKey(row, "⌫", 1.45f,
-            longAction = { deletePreviousWord() }) {
+        if (includeShift) addKey(row, "⌫", 1.45f) {
             currentInputConnection?.deleteSurroundingText(1, 0)
             refreshSuggestionRow()
         }
@@ -255,7 +254,7 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        addKey(controls, "⌫", 1f, longAction = { deletePreviousWord() }) {
+        addKey(controls, "⌫", 1f) {
             currentInputConnection?.deleteSurroundingText(1, 0)
         }
         addKey(controls, "↵", 1f) { sendEnter() }
@@ -319,7 +318,36 @@ class MyKeyboardService : InputMethodService() {
                 if (keyVibration) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 action()
             }
-            if (longAction != null) {
+            if (label == "⌫") {
+                val deleteHandler = android.os.Handler(mainLooper)
+                var repeatStarted = false
+                val repeatDelete = object : Runnable {
+                    override fun run() {
+                        repeatStarted = true
+                        if (keyVibration) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        action()
+                        deleteHandler.postDelayed(this, 55L)
+                    }
+                }
+                setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            repeatStarted = false
+                            deleteHandler.postDelayed(repeatDelete, 380L)
+                            false
+                        }
+                        android.view.MotionEvent.ACTION_UP,
+                        android.view.MotionEvent.ACTION_CANCEL -> {
+                            deleteHandler.removeCallbacks(repeatDelete)
+                            if (repeatStarted) {
+                                view.performClick()
+                                true
+                            } else false
+                        }
+                        else -> false
+                    }
+                }
+            } else if (longAction != null) {
                 setOnLongClickListener {
                     if (keyVibration) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     longAction()
