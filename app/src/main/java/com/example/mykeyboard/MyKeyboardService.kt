@@ -1,12 +1,12 @@
 package com.example.mykeyboard
 
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.text.InputType
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -27,28 +27,58 @@ class MyKeyboardService : InputMethodService() {
     private var keyHeight = 48
     private lateinit var keyboardRoot: LinearLayout
 
-    private val suggestions = mapOf(
-        "п" to listOf("привет", "пожалуйста", "почему"),
-        "пр" to listOf("привет", "просто", "правильно"),
-        "сп" to listOf("спасибо", "спокойно"),
-        "как" to listOf("как", "какой", "какая"),
-        "д" to listOf("да", "дела", "добрый"),
-        "н" to listOf("нет", "нужно", "новый"),
-        "h" to listOf("hello", "hey", "how"),
-        "th" to listOf("thanks", "the", "this"),
-        "he" to listOf("hello", "help", "here"),
-        "w" to listOf("we", "what", "with"),
-        "y" to listOf("you", "yes", "your")
+    private val russianWords = listOf(
+        "а", "автор", "автоматически", "адрес", "аккуратно", "алло", "апельсин",
+        "бабушка", "бежать", "без", "белый", "большой", "будет", "буду", "быстро",
+        "важно", "ваш", "ведь", "весело", "вместе", "вода", "вопрос", "время", "всё",
+        "вы", "где", "главный", "говорить", "год", "город", "да", "давай", "даже",
+        "делать", "дело", "день", "добрый", "дом", "друг", "другой", "думать",
+        "если", "есть", "ещё", "жизнь", "за", "завтра", "здесь", "знать", "и",
+        "игра", "из", "или", "имя", "интересно", "как", "какой", "когда", "конечно",
+        "который", "красивый", "кто", "куда", "ладно", "любить", "люди", "магазин",
+        "маленький", "мама", "мне", "много", "можно", "мой", "мы", "на", "надо",
+        "наш", "не", "недавно", "нет", "новый", "ну", "нужно", "обязательно", "он",
+        "она", "они", "оно", "очень", "папа", "первый", "пожалуйста", "позже",
+        "пока", "помочь", "почему", "понятно", "после", "посмотреть", "потом",
+        "правильно", "привет", "просто", "работа", "работать", "раз", "разве",
+        "рассказать", "ребёнок", "русский", "с", "сам", "сейчас", "сделать",
+        "сегодня", "семья", "слово", "смотреть", "спасибо", "спокойной", "стать",
+        "так", "такой", "там", "твой", "тебе", "теперь", "то", "тоже", "только",
+        "ты", "у", "уже", "хороший", "хорошо", "хотеть", "человек", "что",
+        "чтобы", "это", "этот", "я"
     )
+
+    private val englishWords = listOf(
+        "a", "about", "after", "again", "all", "also", "and", "any", "are", "as",
+        "at", "back", "be", "because", "before", "best", "better", "book", "but",
+        "by", "can", "come", "day", "do", "down", "each", "even", "every", "find",
+        "first", "for", "friend", "from", "get", " give", "go", "good", "great",
+        " had", "has", "have", "he", "hello", "help", "her", "here", "him", "his",
+        "how", "I", "if", "in", "into", "is", "it", "just", "know", "like", "little",
+        "look", "love", "make", "me", "more", "most", "my", "new", "no", "not",
+        "now", "of", "on", "one", "only", "or", "other", "our", "out", "people",
+        "please", "right", "say", "see", "she", "so", "some", "thank", "thanks",
+        "that", "the", "their", "them", "there", "these", "they", "think", "this",
+        "time", "to", "today", "too", "up", "us", "very", "want", "was", "way",
+        "we", "well", "what", "when", "where", "which", "who", "why", "will",
+        "with", "work", "would", "yes", "you", "your"
+    ).map { it.trim() }.filter { it.isNotEmpty() }
 
     override fun onCreateInputView(): View {
         loadSettings()
         keyboardRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(3), dp(3), dp(3), dp(3))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
         }
         renderKeyboard()
         return keyboardRoot
+    }
+
+    override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        loadSettings()
+        isShifted = shouldAutoCapitalize()
+        renderKeyboard()
     }
 
     private fun loadSettings() {
@@ -63,8 +93,9 @@ class MyKeyboardService : InputMethodService() {
     }
 
     private fun renderKeyboard() {
+        if (!::keyboardRoot.isInitialized) return
         keyboardRoot.removeAllViews()
-        keyboardRoot.setBackgroundColor(if (darkTheme) Color.rgb(30, 32, 36) else Color.rgb(220, 224, 230))
+        keyboardRoot.setBackgroundColor(if (darkTheme) Color.rgb(27, 30, 36) else Color.rgb(226, 230, 237))
         addToolbar()
 
         if (suggestionsEnabled && !symbolsMode && !emojiOpen) addSuggestionRow()
@@ -74,11 +105,10 @@ class MyKeyboardService : InputMethodService() {
             addBottomRow()
             return
         }
-
         if (symbolsMode) {
             addKeyRow(listOf("1","2","3","4","5","6","7","8","9","0"), 1f)
             addKeyRow(listOf("@","#","$","%","&","-","+","(",")","/"), 1f)
-            addKeyRow(listOf("*","\"","'",":",";","!","?"), 1f, includeShift = false)
+            addKeyRow(listOf("*","\"","'",":",";","!","?"), 1f)
         } else {
             if (numberRow) addKeyRow(listOf("1","2","3","4","5","6","7","8","9","0"), 1f)
             val first = if (isEnglish) listOf("q","w","e","r","t","y","u","i","o","p")
@@ -88,7 +118,7 @@ class MyKeyboardService : InputMethodService() {
             val third = if (isEnglish) listOf("z","x","c","v","b","n","m")
                 else listOf("я","ч","с","м","и","т","ь","б","ю")
             addKeyRow(first, 1f)
-            addKeyRow(second, 1f, inset = 0.45f)
+            addKeyRow(second, 1f, inset = 0.35f)
             addKeyRow(third, 1f, includeShift = true)
         }
         addBottomRow()
@@ -104,24 +134,31 @@ class MyKeyboardService : InputMethodService() {
         }
         addKey(row, "📋", 1f) { pasteClipboard() }
         addKey(row, "😊", 1f) { emojiOpen = !emojiOpen; symbolsMode = false; renderKeyboard() }
-        addKey(row, if (isEnglish) "EN" else "RU", 1f) {
-            isEnglish = !isEnglish
-            getSharedPreferences("alpha_keyboard_settings", MODE_PRIVATE).edit()
-                .putBoolean("default_english", isEnglish).apply()
-            isShifted = false
-            renderKeyboard()
-        }
+        addKey(row, if (isEnglish) "EN" else "RU", 1f,
+            longAction = { toggleLanguage() }) { toggleLanguage() }
         addKey(row, "⌄", 1f) { requestHideSelf(0) }
         keyboardRoot.addView(row, rowParams(38))
     }
 
+    private fun toggleLanguage() {
+        isEnglish = !isEnglish
+        getSharedPreferences("alpha_keyboard_settings", MODE_PRIVATE).edit()
+            .putBoolean("default_english", isEnglish).apply()
+        isShifted = shouldAutoCapitalize()
+        renderKeyboard()
+    }
+
     private fun addSuggestionRow() {
         val word = currentWord()
-        val matches = if (word.length >= 1) {
-            suggestions.entries.firstOrNull { word.startsWith(it.key) }?.value
-                ?.filter { it.startsWith(word, ignoreCase = true) }
-                ?.distinct()?.take(3).orEmpty()
+        val dictionary = if (isEnglish) englishWords else russianWords
+        val matches = if (word.isNotEmpty()) {
+            dictionary.asSequence()
+                .filter { it.startsWith(word, ignoreCase = true) && !it.equals(word, true) }
+                .distinct()
+                .take(3)
+                .toList()
         } else emptyList()
+
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -132,8 +169,11 @@ class MyKeyboardService : InputMethodService() {
             matches.forEach { candidate ->
                 addKey(row, candidate, 1f, compact = true) {
                     currentInputConnection?.deleteSurroundingText(word.length, 0)
-                    commit(candidate)
+                    val replacement = if (word.firstOrNull()?.isUpperCase() == true)
+                        candidate.replaceFirstChar { it.uppercase() } else candidate
+                    commit(replacement)
                     commit(" ")
+                    isShifted = false
                     renderKeyboard()
                 }
             }
@@ -141,9 +181,13 @@ class MyKeyboardService : InputMethodService() {
         keyboardRoot.addView(row, rowParams(34))
     }
 
-    private fun currentWord(): String {
-        val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
-        return before.takeLastWhile { it.isLetter() }
+    private fun currentWord(): String =
+        currentInputConnection?.getTextBeforeCursor(48, 0)?.toString()
+            .orEmpty().takeLastWhile { it.isLetter() }
+
+    private fun shouldAutoCapitalize(): Boolean {
+        val connection = currentInputConnection ?: return false
+        return connection.getCursorCapsMode(InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0
     }
 
     private fun addKeyRow(
@@ -156,20 +200,24 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        if (includeShift) addKey(row, if (isShifted) "⇧" else "↑", 1.45f) {
+        if (includeShift) addKey(row, if (isShifted) "⇧" else "↑", 1.35f) {
             isShifted = !isShifted
             renderKeyboard()
         }
         keys.forEach { key ->
-            val shown = if (isShifted && key.length == 1 && key[0].isLetter()) key.uppercase() else key
+            val autoCaps = !symbolsMode && shouldAutoCapitalize()
+            val shown = if ((isShifted || autoCaps) && key.length == 1 && key[0].isLetter())
+                key.uppercase() else key
             addKey(row, shown, weight) {
                 commit(shown)
                 if (isShifted) isShifted = false
                 renderKeyboard()
             }
         }
-        if (includeShift) addKey(row, "⌫", 1.55f) {
+        if (includeShift) addKey(row, "⌫", 1.45f,
+            longAction = { deletePreviousWord() }) {
             currentInputConnection?.deleteSurroundingText(1, 0)
+            isShifted = false
             renderKeyboard()
         }
         keyboardRoot.addView(row, rowParams(keyHeight, inset))
@@ -180,15 +228,15 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        addKey(row, if (symbolsMode) "ABC" else "?123", 1.45f) {
+        addKey(row, if (symbolsMode) "ABC" else "?123", 1.35f) {
             symbolsMode = !symbolsMode
             emojiOpen = false
             renderKeyboard()
         }
-        addKey(row, ",", 0.8f) { commit(",") }
-        addKey(row, "Пробел", 4.2f) { commit(" ") }
-        addKey(row, ".", 0.8f) { commit(".") }
-        addKey(row, "↵", 1.35f) { sendEnter() }
+        addKey(row, ",", 0.75f) { commit(",") }
+        addKey(row, "Пробел", 4.1f, longAction = { toggleLanguage() }) { commit(" ") }
+        addKey(row, ".", 0.75f) { commit(".") }
+        addKey(row, "↵", 1.25f) { sendEnter() }
         keyboardRoot.addView(row, rowParams(keyHeight))
     }
 
@@ -197,9 +245,17 @@ class MyKeyboardService : InputMethodService() {
         label: String,
         weight: Float,
         compact: Boolean = false,
+        longAction: (() -> Unit)? = null,
         action: () -> Unit
     ) {
-        val special = label in listOf("⌫", "⇧", "↑", "↵", "?123", "ABC", "EN", "RU", "📋", "😊", "☷", "⌄")
+        val special = label in listOf("⌫", "⇧", "↑", "↵", "?123", "ABC", "EN", "RU", "📋", "😊", "⌄")
+        val keyColor = when {
+            darkTheme && special -> Color.rgb(76, 84, 98)
+            darkTheme -> Color.rgb(48, 53, 63)
+            special -> Color.rgb(194, 205, 221)
+            else -> Color.WHITE
+        }
+        val textColor = if (darkTheme) Color.WHITE else Color.rgb(25, 31, 42)
         val button = Button(this).apply {
             text = label
             textSize = when {
@@ -211,25 +267,39 @@ class MyKeyboardService : InputMethodService() {
             isAllCaps = false
             minWidth = 0
             minHeight = 0
+            stateListAnimator = null
             setPadding(0, 0, 0, 0)
-            setTextColor(if (darkTheme) Color.WHITE else Color.rgb(25, 28, 33))
-            backgroundTintList = ColorStateList.valueOf(
-                when {
-                    darkTheme && special -> Color.rgb(75, 79, 87)
-                    darkTheme -> Color.rgb(54, 57, 64)
-                    special -> Color.rgb(190, 199, 211)
-                    else -> Color.WHITE
-                }
-            )
+            setTextColor(textColor)
+            background = GradientDrawable().apply {
+                setColor(keyColor)
+                cornerRadius = dp(if (compact) 9 else 7).toFloat()
+                setStroke(dp(1), if (darkTheme) Color.rgb(64, 70, 82) else Color.rgb(213, 219, 228))
+            }
             setOnClickListener {
                 if (keySound) playSoundEffect(android.view.SoundEffectConstants.CLICK)
                 if (keyVibration) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 action()
             }
+            if (longAction != null) {
+                setOnLongClickListener {
+                    if (keyVibration) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    longAction()
+                    true
+                }
+            }
         }
         row.addView(button, LinearLayout.LayoutParams(0, dp(if (compact) 32 else keyHeight), weight).apply {
-            setMargins(dp(1), dp(1), dp(1), dp(1))
+            setMargins(dp(2), dp(2), dp(2), dp(2))
         })
+    }
+
+    private fun deletePreviousWord() {
+        val before = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString().orEmpty()
+        val trimmed = before.dropLastWhile { it.isWhitespace() }
+        val wordLength = trimmed.takeLastWhile { it.isLetterOrDigit() || it == '_' }.length
+        val deleteCount = if (wordLength > 0) before.length - trimmed.length + wordLength else 1
+        currentInputConnection?.deleteSurroundingText(deleteCount.coerceAtLeast(1), 0)
+        renderKeyboard()
     }
 
     private fun rowParams(height: Int, inset: Float = 0f) =
