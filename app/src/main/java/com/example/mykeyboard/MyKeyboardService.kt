@@ -30,6 +30,7 @@ class MyKeyboardService : InputMethodService() {
     private var keySpacing = 2
     private var keyRadius = 7
     private var colorTheme = 0
+    private var keyboardStyle = 0
     private var showClipboard = true
     private var showEmoji = true
     private var showSettings = true
@@ -105,6 +106,7 @@ class MyKeyboardService : InputMethodService() {
         keySpacing = prefs.getInt("key_spacing", 2).coerceIn(0, 8)
         keyRadius = prefs.getInt("key_radius", 7).coerceIn(0, 20)
         colorTheme = prefs.getInt("color_theme", 0).coerceIn(0, 4)
+        keyboardStyle = prefs.getInt("keyboard_style", 0).coerceIn(0, 2)
         showClipboard = prefs.getBoolean("show_clipboard", true)
         showEmoji = prefs.getBoolean("show_emoji", true)
         showSettings = prefs.getBoolean("show_settings", true)
@@ -304,8 +306,11 @@ class MyKeyboardService : InputMethodService() {
     ) {
         val special = label in listOf("⌫", "⇧", "↑", "↵", "?123", "ABC", "EN", "RU", "📋", "😊", "⌄", "⚙")
         val keyColor = keyBackgroundColor(special)
-        val textColor = if (darkTheme || colorTheme == 1 || colorTheme == 4)
-            Color.WHITE else Color.rgb(25, 31, 42)
+        val textColor = when {
+            darkTheme -> Color.WHITE
+            colorTheme != 0 -> if (colorTheme == 1 || colorTheme == 4) Color.WHITE else Color.rgb(25, 31, 42)
+            else -> Color.rgb(35, 39, 47)
+        }
         val button = Button(this).apply {
             text = label
             textSize = when {
@@ -322,8 +327,16 @@ class MyKeyboardService : InputMethodService() {
             setTextColor(textColor)
             background = GradientDrawable().apply {
                 setColor(keyColor)
-                cornerRadius = dp(if (compact) 9 else keyRadius).toFloat()
-                setStroke(dp(1), if (darkTheme) Color.rgb(64, 70, 82) else Color.rgb(213, 219, 228))
+                val presetRadius = when (keyboardStyle) { 0 -> 11; 1 -> 6; else -> 9 }
+                cornerRadius = dp(if (compact) 9 else if (colorTheme == 0) presetRadius else keyRadius).toFloat()
+                val stroke = when {
+                    darkTheme -> Color.rgb(64, 70, 82)
+                    colorTheme != 0 -> Color.rgb(213, 219, 228)
+                    keyboardStyle == 0 -> Color.rgb(224, 227, 233)
+                    keyboardStyle == 1 -> Color.rgb(247, 248, 250)
+                    else -> Color.rgb(205, 211, 221)
+                }
+                setStroke(dp(if (keyboardStyle == 1 && colorTheme == 0) 0 else 1), stroke)
             }
             setOnClickListener {
                 if (keySound) playSoundEffect(android.view.SoundEffectConstants.CLICK)
@@ -381,23 +394,29 @@ class MyKeyboardService : InputMethodService() {
 
     private fun keyboardBackgroundColor(): Int = when {
         darkTheme -> Color.rgb(27, 30, 36)
-        colorTheme == 1 -> Color.rgb(24, 55, 82)
-        colorTheme == 2 -> Color.rgb(220, 241, 232)
-        colorTheme == 3 -> Color.rgb(247, 222, 232)
-        colorTheme == 4 -> Color.rgb(54, 43, 82)
-        else -> Color.rgb(226, 230, 237)
+        colorTheme != 0 -> when (colorTheme) {
+            1 -> Color.rgb(24, 55, 82)
+            2 -> Color.rgb(220, 241, 232)
+            3 -> Color.rgb(247, 222, 232)
+            else -> Color.rgb(54, 43, 82)
+        }
+        keyboardStyle == 0 -> Color.rgb(232, 234, 239)
+        keyboardStyle == 1 -> Color.rgb(210, 214, 221)
+        else -> Color.rgb(216, 222, 232)
     }
 
-    private fun keyBackgroundColor(special: Boolean): Int = when (colorTheme) {
-        1 -> if (special) Color.rgb(47, 105, 145) else Color.rgb(37, 77, 111)
-        2 -> if (special) Color.rgb(139, 190, 166) else Color.rgb(246, 255, 249)
-        3 -> if (special) Color.rgb(220, 145, 177) else Color.rgb(255, 239, 246)
-        4 -> if (special) Color.rgb(113, 91, 157) else Color.rgb(77, 62, 112)
-        else -> when {
-            darkTheme && special -> Color.rgb(76, 84, 98)
-            darkTheme -> Color.rgb(48, 53, 63)
-            special -> Color.rgb(194, 205, 221)
-            else -> Color.WHITE
+    private fun keyBackgroundColor(special: Boolean): Int {
+        if (darkTheme) return if (special) Color.rgb(76, 84, 98) else Color.rgb(48, 53, 63)
+        if (colorTheme != 0) return when (colorTheme) {
+            1 -> if (special) Color.rgb(47, 105, 145) else Color.rgb(37, 77, 111)
+            2 -> if (special) Color.rgb(139, 190, 166) else Color.rgb(246, 255, 249)
+            3 -> if (special) Color.rgb(220, 145, 177) else Color.rgb(255, 239, 246)
+            else -> if (special) Color.rgb(113, 91, 157) else Color.rgb(77, 62, 112)
+        }
+        return when (keyboardStyle) {
+            0 -> if (special) Color.rgb(213, 218, 227) else Color.WHITE
+            1 -> if (special) Color.rgb(174, 180, 190) else Color.WHITE
+            else -> if (special) Color.rgb(194, 207, 229) else Color.rgb(250, 250, 255)
         }
     }
 
