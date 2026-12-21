@@ -181,11 +181,17 @@ class MyKeyboardService : InputMethodService() {
                     commit(replacement)
                     commit(" ")
                     isShifted = false
-                    renderKeyboard()
+                    refreshSuggestionRow()
                 }
             }
         }
-        keyboardRoot.addView(row, rowParams(34))
+        keyboardRoot.addView(row, 1, rowParams(34))
+    }
+
+    private fun refreshSuggestionRow() {
+        if (!suggestionsEnabled || symbolsMode || emojiOpen || numericMode) return
+        if (keyboardRoot.childCount > 1) keyboardRoot.removeViewAt(1)
+        addSuggestionRow()
     }
 
     private fun currentWord(): String =
@@ -211,21 +217,22 @@ class MyKeyboardService : InputMethodService() {
             isShifted = !isShifted
             renderKeyboard()
         }
+        val autoCapsAtRender = !symbolsMode && shouldAutoCapitalize()
         keys.forEach { key ->
-            val autoCaps = !symbolsMode && shouldAutoCapitalize()
-            val shown = if ((isShifted || autoCaps) && key.length == 1 && key[0].isLetter())
+            val shown = if ((isShifted || autoCapsAtRender) && key.length == 1 && key[0].isLetter())
                 key.uppercase() else key
             addKey(row, shown, weight) {
                 commit(shown)
+                val wasShifted = isShifted
                 if (isShifted) isShifted = false
-                renderKeyboard()
+                if (wasShifted || autoCapsAtRender) renderKeyboard()
+                else refreshSuggestionRow()
             }
         }
         if (includeShift) addKey(row, "⌫", 1.45f,
             longAction = { deletePreviousWord() }) {
             currentInputConnection?.deleteSurroundingText(1, 0)
-            isShifted = false
-            renderKeyboard()
+            refreshSuggestionRow()
         }
         keyboardRoot.addView(row, rowParams(keyHeight, inset))
     }
@@ -331,7 +338,7 @@ class MyKeyboardService : InputMethodService() {
         val wordLength = trimmed.takeLastWhile { it.isLetterOrDigit() || it == '_' }.length
         val deleteCount = if (wordLength > 0) before.length - trimmed.length + wordLength else 1
         currentInputConnection?.deleteSurroundingText(deleteCount.coerceAtLeast(1), 0)
-        renderKeyboard()
+        refreshSuggestionRow()
     }
 
     private fun rowParams(height: Int, inset: Float = 0f) =
