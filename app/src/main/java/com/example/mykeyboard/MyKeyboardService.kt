@@ -302,17 +302,17 @@ class MyKeyboardService : InputMethodService() {
         longAction: (() -> Unit)? = null,
         action: () -> Unit
     ) {
-        val special = label in listOf("⌫", "⇧", "↑", "↵", "?123", "ABC", "EN", "RU", "📋", "😊", "⌄")
+        val special = label in listOf("⌫", "⇧", "↑", "↵", "?123", "ABC", "EN", "RU", "📋", "😊", "⌄", "⚙")
         val keyColor = keyBackgroundColor(special)
-        val textColor = if (darkTheme || colorTheme == 1 || colorTheme == 3 || colorTheme == 4)
+        val textColor = if (darkTheme || colorTheme == 1 || colorTheme == 4)
             Color.WHITE else Color.rgb(25, 31, 42)
         val button = Button(this).apply {
             text = label
             textSize = when {
                 compact -> 12f
-                label == "Пробел" -> 12f
-                special -> 17f
-                else -> 16f
+                label == "Пробел" -> (keyTextSize - 4).coerceAtLeast(10).toFloat()
+                special -> (keyTextSize + 1).toFloat()
+                else -> keyTextSize.toFloat()
             }
             isAllCaps = false
             minWidth = 0
