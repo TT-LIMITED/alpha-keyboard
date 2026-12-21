@@ -1,8 +1,11 @@
 package com.example.mykeyboard
 
+import android.graphics.Color
+import android.content.res.ColorStateList
 import android.inputmethodservice.InputMethodService
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -11,9 +14,17 @@ class MyKeyboardService : InputMethodService() {
 
     private var isEnglish = false
     private var isShifted = false
+    private var darkTheme = false
+    private var keySound = false
+    private var keyVibration = false
     private lateinit var keyboardRoot: LinearLayout
 
     override fun onCreateInputView(): View {
+        val prefs = getSharedPreferences("alpha_keyboard_settings", MODE_PRIVATE)
+        isEnglish = prefs.getBoolean("default_english", false)
+        darkTheme = prefs.getBoolean("dark_theme", false)
+        keySound = prefs.getBoolean("key_sound", false)
+        keyVibration = prefs.getBoolean("key_vibration", false)
         keyboardRoot = layoutInflater.inflate(R.layout.keyboard_view, null) as LinearLayout
         renderKeyboard()
         return keyboardRoot
@@ -21,6 +32,7 @@ class MyKeyboardService : InputMethodService() {
 
     private fun renderKeyboard() {
         keyboardRoot.removeAllViews()
+        keyboardRoot.setBackgroundColor(if (darkTheme) Color.rgb(32, 33, 36) else Color.rgb(225, 228, 233))
 
         val firstRow = if (isEnglish) {
             listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
@@ -48,7 +60,7 @@ class MyKeyboardService : InputMethodService() {
             gravity = Gravity.CENTER
         }
 
-        addActionKey(thirdKeyboardRow, if (isShifted) "⇧" else "⬆", 1.5f) {
+        addActionKey(thirdKeyboardRow, "⇧", 1.5f) {
             isShifted = !isShifted
             renderKeyboard()
         }
@@ -70,10 +82,7 @@ class MyKeyboardService : InputMethodService() {
 
         keyboardRoot.addView(
             thirdKeyboardRow,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(52)
-            )
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52))
         )
 
         val bottomRow = LinearLayout(this).apply {
@@ -93,10 +102,7 @@ class MyKeyboardService : InputMethodService() {
 
         keyboardRoot.addView(
             bottomRow,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(52)
-            )
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52))
         )
     }
 
@@ -119,29 +125,28 @@ class MyKeyboardService : InputMethodService() {
 
         keyboardRoot.addView(
             row,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(52)
-            )
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52))
         )
     }
 
-    private fun addActionKey(
-        row: LinearLayout,
-        label: String,
-        weight: Float,
-        action: () -> Unit
-    ) {
+    private fun addActionKey(row: LinearLayout, label: String, weight: Float, action: () -> Unit) {
         val button = Button(this).apply {
             text = label
             textSize = when (label) {
                 "Пробел" -> 12f
-                "⌫", "⇧", "⬆", "↵" -> 20f
+                "⌫", "⇧", "↵" -> 20f
                 else -> 17f
             }
             isAllCaps = false
             setPadding(0, 0, 0, 0)
-            setOnClickListener { action() }
+            setTextColor(if (darkTheme) Color.WHITE else Color.BLACK)
+            backgroundTintList = ColorStateList.valueOf(
+                if (darkTheme) Color.rgb(66, 68, 72) else Color.WHITE
+            )
+            setOnClickListener {
+                provideKeyFeedback()
+                action()
+            }
         }
 
         row.addView(
@@ -152,17 +157,18 @@ class MyKeyboardService : InputMethodService() {
         )
     }
 
+    private fun provideKeyFeedback() {
+        if (keySound) playSoundEffect(android.view.SoundEffectConstants.CLICK)
+        if (keyVibration) keyboardRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    }
+
     private fun commit(text: String) {
         currentInputConnection?.commitText(text, 1)
     }
 
     private fun sendEnter() {
-        currentInputConnection?.sendKeyEvent(
-            KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
-        )
-        currentInputConnection?.sendKeyEvent(
-            KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
-        )
+        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     private fun dp(value: Int): Int =
