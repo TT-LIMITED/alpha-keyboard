@@ -339,10 +339,7 @@ class MyKeyboardService : InputMethodService() {
                         android.view.MotionEvent.ACTION_UP,
                         android.view.MotionEvent.ACTION_CANCEL -> {
                             deleteHandler.removeCallbacks(repeatDelete)
-                            if (repeatStarted) {
-                                view.performClick()
-                                true
-                            } else false
+                            if (repeatStarted) true else false
                         }
                         else -> false
                     }
