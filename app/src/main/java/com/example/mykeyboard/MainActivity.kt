@@ -74,6 +74,7 @@ class MainActivity : Activity() {
 
         addSection(page, "ВНЕШНИЙ ВИД")
         addSetting(page, "Тёмная тема", "dark_theme", false)
+        addKeyboardStyleSetting(page)
         addPaletteSetting(page)
         addSeekSetting(page, "Высота клавиш", "key_height", 36, 72, 48, " dp")
         addSeekSetting(page, "Размер текста на клавишах", "key_text_size", 12, 24, 16, " sp")
@@ -126,6 +127,39 @@ class MainActivity : Activity() {
             setTextColor(accent)
             setPadding(dp(2), dp(22), 0, dp(7))
         })
+    }
+
+    private fun addKeyboardStyleSetting(parent: LinearLayout) {
+        val names = listOf("Samsung One UI", "iOS", "Android")
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(10), dp(8))
+            background = rounded(cardColor, 12)
+        }
+        val label = TextView(this).apply {
+            text = "Стиль клавиатуры"
+            textSize = 15f
+            setTextColor(primaryText)
+        }
+        val button = Button(this).apply {
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(accent, 10)
+        }
+        fun refresh() {
+            val index = prefs.getInt("keyboard_style", 0).coerceIn(0, names.lastIndex)
+            button.text = names[index]
+        }
+        button.setOnClickListener {
+            val next = (prefs.getInt("keyboard_style", 0) + 1) % names.size
+            prefs.edit().putInt("keyboard_style", next).apply()
+            refresh()
+        }
+        row.addView(label, LinearLayout.LayoutParams(0, dp(48), 1f))
+        row.addView(button)
+        refresh()
+        parent.addView(row, fullWidthParams().apply { bottomMargin = dp(6) })
     }
 
     private fun addPaletteSetting(parent: LinearLayout) {
