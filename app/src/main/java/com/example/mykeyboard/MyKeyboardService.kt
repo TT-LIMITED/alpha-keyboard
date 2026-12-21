@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 class MyKeyboardService : InputMethodService() {
 
     private var isEnglish = false
+    private var isShifted = false
     private lateinit var keyboardRoot: LinearLayout
 
     override fun onCreateInputView(): View {
@@ -24,13 +25,15 @@ class MyKeyboardService : InputMethodService() {
         val firstRow = if (isEnglish) {
             listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
         } else {
-            listOf("й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х")
+            listOf("й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х", "ъ")
         }
+
         val secondRow = if (isEnglish) {
             listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
         } else {
             listOf("ф", "ы", "в", "а", "п", "р", "о", "л", "д", "ж", "э")
         }
+
         val thirdRow = if (isEnglish) {
             listOf("z", "x", "c", "v", "b", "n", "m")
         } else {
@@ -39,23 +42,54 @@ class MyKeyboardService : InputMethodService() {
 
         addLetterRow(firstRow)
         addLetterRow(secondRow)
-        addLetterRow(thirdRow)
+
+        val thirdKeyboardRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        addActionKey(thirdKeyboardRow, if (isShifted) "⇧" else "⬆", 1.5f) {
+            isShifted = !isShifted
+            renderKeyboard()
+        }
+
+        thirdRow.forEach { key ->
+            val displayedKey = if (isShifted) key.uppercase() else key
+            addActionKey(thirdKeyboardRow, displayedKey, 1f) {
+                commit(displayedKey)
+                if (isShifted) {
+                    isShifted = false
+                    renderKeyboard()
+                }
+            }
+        }
+
+        addActionKey(thirdKeyboardRow, "⌫", 1.6f) {
+            currentInputConnection?.deleteSurroundingText(1, 0)
+        }
+
+        keyboardRoot.addView(
+            thirdKeyboardRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(52)
+            )
+        )
 
         val bottomRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        addActionKey(bottomRow, if (isEnglish) "EN" else "RU", 1.2f) {
+
+        addActionKey(bottomRow, if (isEnglish) "EN" else "RU", 1.25f) {
             isEnglish = !isEnglish
+            isShifted = false
             renderKeyboard()
         }
-        addActionKey(bottomRow, ",", 0.9f) { commit(",") }
-        addActionKey(bottomRow, "Пробел", 3.8f) { commit(" ") }
-        addActionKey(bottomRow, ".", 0.9f) { commit(".") }
-        addActionKey(bottomRow, "⌫", 1.2f) {
-            currentInputConnection?.deleteSurroundingText(1, 0)
-        }
-        addActionKey(bottomRow, "↵", 1.2f) { sendEnter() }
+        addActionKey(bottomRow, ",", 0.8f) { commit(",") }
+        addActionKey(bottomRow, "Пробел", 4f) { commit(" ") }
+        addActionKey(bottomRow, ".", 0.8f) { commit(".") }
+        addActionKey(bottomRow, "↵", 1.25f) { sendEnter() }
 
         keyboardRoot.addView(
             bottomRow,
@@ -71,9 +105,18 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
+
         keys.forEach { key ->
-            addActionKey(row, key, 1f) { commit(key) }
+            val displayedKey = if (isShifted) key.uppercase() else key
+            addActionKey(row, displayedKey, 1f) {
+                commit(displayedKey)
+                if (isShifted) {
+                    isShifted = false
+                    renderKeyboard()
+                }
+            }
         }
+
         keyboardRoot.addView(
             row,
             LinearLayout.LayoutParams(
@@ -91,11 +134,16 @@ class MyKeyboardService : InputMethodService() {
     ) {
         val button = Button(this).apply {
             text = label
-            textSize = if (label == "Пробел") 12f else 17f
+            textSize = when (label) {
+                "Пробел" -> 12f
+                "⌫", "⇧", "⬆", "↵" -> 20f
+                else -> 17f
+            }
             isAllCaps = false
             setPadding(0, 0, 0, 0)
             setOnClickListener { action() }
         }
+
         row.addView(
             button,
             LinearLayout.LayoutParams(0, dp(48), weight).apply {
