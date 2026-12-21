@@ -26,6 +26,14 @@ class MyKeyboardService : InputMethodService() {
     private var emojiOpen = false
     private var numericMode = false
     private var keyHeight = 48
+    private var keyTextSize = 16
+    private var keySpacing = 2
+    private var keyRadius = 7
+    private var colorTheme = 0
+    private var showClipboard = true
+    private var showEmoji = true
+    private var showSettings = true
+    private var showLanguage = true
     private lateinit var keyboardRoot: LinearLayout
 
     private val russianWords = listOf(
@@ -92,13 +100,21 @@ class MyKeyboardService : InputMethodService() {
         keyVibration = prefs.getBoolean("key_vibration", false)
         numberRow = prefs.getBoolean("number_row", true)
         suggestionsEnabled = prefs.getBoolean("suggestions", true)
-        keyHeight = prefs.getInt("key_height", 48).coerceIn(40, 64)
+        keyHeight = prefs.getInt("key_height", 48).coerceIn(36, 72)
+        keyTextSize = prefs.getInt("key_text_size", 16).coerceIn(12, 24)
+        keySpacing = prefs.getInt("key_spacing", 2).coerceIn(0, 8)
+        keyRadius = prefs.getInt("key_radius", 7).coerceIn(0, 20)
+        colorTheme = prefs.getInt("color_theme", 0).coerceIn(0, 4)
+        showClipboard = prefs.getBoolean("show_clipboard", true)
+        showEmoji = prefs.getBoolean("show_emoji", true)
+        showSettings = prefs.getBoolean("show_settings", true)
+        showLanguage = prefs.getBoolean("show_language", true)
     }
 
     private fun renderKeyboard() {
         if (!::keyboardRoot.isInitialized) return
         keyboardRoot.removeAllViews()
-        keyboardRoot.setBackgroundColor(if (darkTheme) Color.rgb(27, 30, 36) else Color.rgb(226, 230, 237))
+        keyboardRoot.setBackgroundColor(keyboardBackgroundColor())
         addToolbar()
 
         if (suggestionsEnabled && !symbolsMode && !emojiOpen) addSuggestionRow()
@@ -136,12 +152,12 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        addKey(row, "⚙", 1f) {
+        if (showSettings) addKey(row, "⚙", 1f) {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        addKey(row, "📋", 1f) { pasteClipboard() }
-        addKey(row, "😊", 1f) { emojiOpen = !emojiOpen; symbolsMode = false; renderKeyboard() }
-        addKey(row, if (isEnglish) "EN" else "RU", 1f,
+        if (showClipboard) addKey(row, "📋", 1f) { pasteClipboard() }
+        if (showEmoji) addKey(row, "😊", 1f) { emojiOpen = !emojiOpen; symbolsMode = false; renderKeyboard() }
+        if (showLanguage) addKey(row, if (isEnglish) "EN" else "RU", 1f,
             longAction = { toggleLanguage() }) { toggleLanguage() }
         addKey(row, "⌄", 1f) { requestHideSelf(0) }
         keyboardRoot.addView(row, rowParams(38))
@@ -287,13 +303,9 @@ class MyKeyboardService : InputMethodService() {
         action: () -> Unit
     ) {
         val special = label in listOf("⌫", "⇧", "↑", "↵", "?123", "ABC", "EN", "RU", "📋", "😊", "⌄")
-        val keyColor = when {
-            darkTheme && special -> Color.rgb(76, 84, 98)
-            darkTheme -> Color.rgb(48, 53, 63)
-            special -> Color.rgb(194, 205, 221)
-            else -> Color.WHITE
-        }
-        val textColor = if (darkTheme) Color.WHITE else Color.rgb(25, 31, 42)
+        val keyColor = keyBackgroundColor(special)
+        val textColor = if (darkTheme || colorTheme == 1 || colorTheme == 3 || colorTheme == 4)
+            Color.WHITE else Color.rgb(25, 31, 42)
         val button = Button(this).apply {
             text = label
             textSize = when {
@@ -310,7 +322,7 @@ class MyKeyboardService : InputMethodService() {
             setTextColor(textColor)
             background = GradientDrawable().apply {
                 setColor(keyColor)
-                cornerRadius = dp(if (compact) 9 else 7).toFloat()
+                cornerRadius = dp(if (compact) 9 else keyRadius).toFloat()
                 setStroke(dp(1), if (darkTheme) Color.rgb(64, 70, 82) else Color.rgb(213, 219, 228))
             }
             setOnClickListener {
@@ -353,7 +365,8 @@ class MyKeyboardService : InputMethodService() {
             }
         }
         row.addView(button, LinearLayout.LayoutParams(0, dp(if (compact) 32 else keyHeight), weight).apply {
-            setMargins(dp(2), dp(2), dp(2), dp(2))
+            val gap = if (compact) 2 else keySpacing
+            setMargins(dp(gap), dp(gap), dp(gap), dp(gap))
         })
     }
 
@@ -364,6 +377,28 @@ class MyKeyboardService : InputMethodService() {
         val deleteCount = if (wordLength > 0) before.length - trimmed.length + wordLength else 1
         currentInputConnection?.deleteSurroundingText(deleteCount.coerceAtLeast(1), 0)
         refreshSuggestionRow()
+    }
+
+    private fun keyboardBackgroundColor(): Int = when {
+        darkTheme -> Color.rgb(27, 30, 36)
+        colorTheme == 1 -> Color.rgb(24, 55, 82)
+        colorTheme == 2 -> Color.rgb(220, 241, 232)
+        colorTheme == 3 -> Color.rgb(247, 222, 232)
+        colorTheme == 4 -> Color.rgb(54, 43, 82)
+        else -> Color.rgb(226, 230, 237)
+    }
+
+    private fun keyBackgroundColor(special: Boolean): Int = when (colorTheme) {
+        1 -> if (special) Color.rgb(47, 105, 145) else Color.rgb(37, 77, 111)
+        2 -> if (special) Color.rgb(139, 190, 166) else Color.rgb(246, 255, 249)
+        3 -> if (special) Color.rgb(220, 145, 177) else Color.rgb(255, 239, 246)
+        4 -> if (special) Color.rgb(113, 91, 157) else Color.rgb(77, 62, 112)
+        else -> when {
+            darkTheme && special -> Color.rgb(76, 84, 98)
+            darkTheme -> Color.rgb(48, 53, 63)
+            special -> Color.rgb(194, 205, 221)
+            else -> Color.WHITE
+        }
     }
 
     private fun rowParams(height: Int, inset: Float = 0f) =
