@@ -1,0 +1,21 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <Button android:id="@+id/key_a" android:text="а"
+        android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="56dp" />
+    <Button android:id="@+id/key_b" android:text="б"
+        android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="56dp" />
+    <Button android:id="@+id/key_space" android:text="␣"
+        android:layout_width="0dp" android:layout_weight="2"
+        android:layout_height="56dp" />
+    <Button android:id="@+id/key_del" android:text="⌫"
+        android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="56dp" />
+    <Button android:id="@+id/key_enter" android:text="⏎"
+        android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="56dp" />
+</LinearLayout> 
