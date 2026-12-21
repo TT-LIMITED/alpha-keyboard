@@ -144,7 +144,7 @@ class MyKeyboardService : InputMethodService() {
                 if (darkTheme) Color.rgb(66, 68, 72) else Color.WHITE
             )
             setOnClickListener {
-                provideKeyFeedback()
+                provideKeyFeedback(this)
                 action()
             }
         }
@@ -157,9 +157,9 @@ class MyKeyboardService : InputMethodService() {
         )
     }
 
-    private fun provideKeyFeedback() {
-        if (keySound) playSoundEffect(android.view.SoundEffectConstants.CLICK)
-        if (keyVibration) keyboardRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    private fun provideKeyFeedback(keyView: View) {
+        if (keySound) keyView.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+        if (keyVibration) keyView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
     private fun commit(text: String) {
