@@ -24,6 +24,7 @@ class MyKeyboardService : InputMethodService() {
     private var suggestionsEnabled = true
     private var symbolsMode = false
     private var emojiOpen = false
+    private var numericMode = false
     private var keyHeight = 48
     private lateinit var keyboardRoot: LinearLayout
 
@@ -77,6 +78,8 @@ class MyKeyboardService : InputMethodService() {
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         loadSettings()
+        val inputClass = info?.inputType?.and(InputType.TYPE_MASK_CLASS)
+        numericMode = inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE
         isShifted = shouldAutoCapitalize()
         renderKeyboard()
     }
@@ -103,6 +106,10 @@ class MyKeyboardService : InputMethodService() {
             addKeyRow(listOf("😀", "😂", "🥰", "😍", "👍", "❤️", "🔥", "🎉", "😊", "😭"), 1f)
             addKeyRow(listOf("😉", "😎", "🙏", "👏", "✨", "💯", "🤔", "🙌", "😴", "💙"), 1f)
             addBottomRow()
+            return
+        }
+        if (numericMode) {
+            addNumericKeyboard()
             return
         }
         if (symbolsMode) {
@@ -221,6 +228,31 @@ class MyKeyboardService : InputMethodService() {
             renderKeyboard()
         }
         keyboardRoot.addView(row, rowParams(keyHeight, inset))
+    }
+
+    private fun addNumericKeyboard() {
+        listOf(
+            listOf("1", "2", "3"),
+            listOf("4", "5", "6"),
+            listOf("7", "8", "9"),
+            listOf("-", "0", ".")
+        ).forEach { keys ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            keys.forEach { key -> addKey(row, key, 1f) { commit(key) } }
+            keyboardRoot.addView(row, rowParams(keyHeight))
+        }
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        addKey(controls, "⌫", 1f, longAction = { deletePreviousWord() }) {
+            currentInputConnection?.deleteSurroundingText(1, 0)
+        }
+        addKey(controls, "↵", 1f) { sendEnter() }
+        keyboardRoot.addView(controls, rowParams(keyHeight))
     }
 
     private fun addBottomRow() {
