@@ -74,7 +74,17 @@ class MainActivity : Activity() {
 
         addSection(page, "ВНЕШНИЙ ВИД")
         addSetting(page, "Тёмная тема", "dark_theme", false)
-        addSeekSetting(page, "Высота клавиш", "key_height", 40, 64, 48, " dp")
+        addPaletteSetting(page)
+        addSeekSetting(page, "Высота клавиш", "key_height", 36, 72, 48, " dp")
+        addSeekSetting(page, "Размер текста на клавишах", "key_text_size", 12, 24, 16, " sp")
+        addSeekSetting(page, "Расстояние между клавишами", "key_spacing", 0, 8, 2, " dp")
+        addSeekSetting(page, "Скругление клавиш", "key_radius", 0, 20, 7, " dp")
+
+        addSection(page, "ЭЛЕМЕНТЫ КЛАВИАТУРЫ")
+        addSetting(page, "Показывать кнопку буфера обмена", "show_clipboard", true)
+        addSetting(page, "Показывать кнопку эмодзи", "show_emoji", true)
+        addSetting(page, "Показывать кнопку настроек", "show_settings", true)
+        addSetting(page, "Показывать переключатель языка", "show_language", true)
 
         addSection(page, "УДОБСТВО ВВОДА")
         addSetting(page, "Ряд цифр", "number_row", true)
@@ -116,6 +126,39 @@ class MainActivity : Activity() {
             setTextColor(accent)
             setPadding(dp(2), dp(22), 0, dp(7))
         })
+    }
+
+    private fun addPaletteSetting(parent: LinearLayout) {
+        val names = listOf("Классическая", "Океан", "Мята", "Розовая", "Фиолетовая")
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(10), dp(8))
+            background = rounded(cardColor, 12)
+        }
+        val label = TextView(this).apply {
+            textSize = 15f
+            setTextColor(primaryText)
+        }
+        val button = Button(this).apply {
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(accent, 10)
+        }
+        fun refresh() {
+            val index = prefs.getInt("color_theme", 0).coerceIn(0, names.lastIndex)
+            label.text = "Цветовая схема"
+            button.text = names[index]
+        }
+        button.setOnClickListener {
+            val next = (prefs.getInt("color_theme", 0) + 1) % names.size
+            prefs.edit().putInt("color_theme", next).apply()
+            refresh()
+        }
+        row.addView(label, LinearLayout.LayoutParams(0, dp(48), 1f))
+        row.addView(button)
+        refresh()
+        parent.addView(row, fullWidthParams().apply { bottomMargin = dp(6) })
     }
 
     private fun addSetting(parent: LinearLayout, title: String, key: String, defaultValue: Boolean) {
