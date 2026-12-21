@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -19,72 +20,101 @@ class MainActivity : Activity() {
     private val prefs by lazy {
         getSharedPreferences("alpha_keyboard_settings", MODE_PRIVATE)
     }
+    private var dark = false
+    private val backgroundColor get() = if (dark) Color.rgb(19, 22, 28) else Color.rgb(242, 245, 250)
+    private val cardColor get() = if (dark) Color.rgb(32, 37, 46) else Color.WHITE
+    private val primaryText get() = if (dark) Color.WHITE else Color.rgb(28, 36, 49)
+    private val secondaryText get() = if (dark) Color.rgb(183, 192, 207) else Color.rgb(91, 103, 120)
+    private val accent get() = Color.rgb(67, 123, 220)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        dark = prefs.getBoolean("dark_theme", false)
         buildSettings()
     }
 
     private fun buildSettings() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(24))
-            setBackgroundColor(Color.rgb(245, 246, 250))
+            setPadding(dp(18), dp(22), dp(18), dp(28))
+            setBackgroundColor(backgroundColor)
         }
 
         page.addView(TextView(this).apply {
             text = "Alpha Keyboard"
-            textSize = 28f
-            setTextColor(Color.rgb(25, 35, 55))
+            textSize = 29f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(primaryText)
         })
         page.addView(TextView(this).apply {
-            text = "Настройки клавиатуры"
-            textSize = 16f
-            setTextColor(Color.DKGRAY)
-            setPadding(0, dp(4), 0, dp(16))
+            text = "Персонализируй ввод под себя"
+            textSize = 14f
+            setTextColor(secondaryText)
+            setPadding(0, dp(4), 0, dp(18))
         })
 
-        addSection(page, "Внешний вид")
+        val preview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = rounded(cardColor, 16)
+        }
+        preview.addView(TextView(this).apply {
+            text = "ПРЕДПРОСМОТР"
+            textSize = 11f
+            setTextColor(secondaryText)
+        })
+        preview.addView(TextView(this).apply {
+            text = "q  w  e  r  t  y  u  i  o  p\na  s  d  f  g  h  j  k  l\n⇧   z  x  c  v  b  n  m   ⌫"
+            textSize = 18f
+            setLineSpacing(dp(5).toFloat(), 1f)
+            setTextColor(primaryText)
+            setPadding(0, dp(10), 0, 0)
+        })
+        page.addView(preview, fullWidthParams())
+
+        addSection(page, "ВНЕШНИЙ ВИД")
         addSetting(page, "Тёмная тема", "dark_theme", false)
         addSeekSetting(page, "Высота клавиш", "key_height", 40, 64, 48, " dp")
 
-        addSection(page, "Ввод")
+        addSection(page, "УДОБСТВО ВВОДА")
         addSetting(page, "Ряд цифр", "number_row", true)
         addSetting(page, "Подсказки слов", "suggestions", true)
         addSetting(page, "Английский по умолчанию", "default_english", false)
 
-        addSection(page, "Звук и тактильная отдача")
+        addSection(page, "ОТКЛИК КЛАВИШ")
         addSetting(page, "Звук клавиш", "key_sound", false)
         addSetting(page, "Вибрация при нажатии", "key_vibration", false)
 
-        page.addView(Button(this).apply {
-            text = "Включить Alpha Keyboard"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        addSection(page, "НАСТРОЙКА ANDROID")
+        page.addView(actionButton("Включить Alpha Keyboard") {
+            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }, buttonParams())
-        page.addView(Button(this).apply {
-            text = "Выбрать клавиатуру"
-            setOnClickListener {
-                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.showInputMethodPicker()
-            }
+        page.addView(actionButton("Выбрать клавиатуру") {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showInputMethodPicker()
         }, buttonParams())
 
         page.addView(TextView(this).apply {
-            text = "Дополнительно: ?123 открывает символы, 😊 — панель эмодзи, 📋 — вставляет текущий текст из буфера обмена. Изменения применяются при следующем открытии клавиатуры."
-            textSize = 13f
-            setTextColor(Color.DKGRAY)
-            setPadding(0, dp(18), 0, 0)
+            text = "Конфиденциальность\nAlpha Keyboard не отправляет набираемый текст на сервер. Подсказки формируются локально на устройстве. Содержимое буфера обмена читается только после нажатия кнопки 📋."
+            textSize = 12f
+            setTextColor(secondaryText)
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(dp(2), dp(22), dp(2), 0)
         })
 
-        setContentView(ScrollView(this).apply { addView(page) })
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            addView(page)
+        })
     }
 
     private fun addSection(parent: LinearLayout, title: String) {
         parent.addView(TextView(this).apply {
             text = title
-            textSize = 14f
-            setTextColor(Color.rgb(45, 95, 155))
-            setPadding(0, dp(18), 0, dp(4))
+            textSize = 11f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(accent)
+            setPadding(dp(2), dp(22), 0, dp(7))
         })
     }
 
@@ -92,20 +122,25 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(7), 0, dp(7))
+            setPadding(dp(12), dp(5), dp(10), dp(5))
+            background = rounded(cardColor, 12)
         }
         row.addView(TextView(this).apply {
             text = title
-            textSize = 16f
-            setTextColor(Color.BLACK)
-        }, LinearLayout.LayoutParams(0, dp(50), 1f))
+            textSize = 15f
+            setTextColor(primaryText)
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
         row.addView(Switch(this).apply {
             isChecked = prefs.getBoolean(key, defaultValue)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean(key, checked).apply()
+                if (key == "dark_theme") {
+                    dark = checked
+                    buildSettings()
+                }
             }
         })
-        parent.addView(row)
+        parent.addView(row, fullWidthParams().apply { bottomMargin = dp(6) })
     }
 
     private fun addSeekSetting(
@@ -118,13 +153,18 @@ class MainActivity : Activity() {
         suffix: String
     ) {
         val value = prefs.getInt(key, defaultValue).coerceIn(min, max)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(8))
+            background = rounded(cardColor, 12)
+        }
         val label = TextView(this).apply {
             text = "$title: $value$suffix"
-            textSize = 16f
-            setTextColor(Color.BLACK)
+            textSize = 15f
+            setTextColor(primaryText)
         }
-        parent.addView(label)
-        parent.addView(SeekBar(this).apply {
+        card.addView(label)
+        card.addView(SeekBar(this).apply {
             this.max = max - min
             progress = value - min
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -137,11 +177,30 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             })
         })
+        parent.addView(card, fullWidthParams())
     }
+
+    private fun actionButton(title: String, action: () -> Unit) = Button(this).apply {
+        text = title
+        isAllCaps = false
+        textSize = 15f
+        setTextColor(Color.WHITE)
+        background = rounded(accent, 12)
+        setOnClickListener { action() }
+    }
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun fullWidthParams() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+    )
 
     private fun buttonParams() = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
-    ).apply { topMargin = dp(8) }
+    ).apply { topMargin = dp(5) }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
