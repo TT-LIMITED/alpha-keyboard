@@ -116,7 +116,24 @@ class MyKeyboardService : InputMethodService() {
     private fun renderKeyboard() {
         if (!::keyboardRoot.isInitialized) return
         keyboardRoot.removeAllViews()
-        keyboardRoot.setBackgroundColor(keyboardBackgroundColor())
+        val glassStyle = keyboardStyle == 1 && colorTheme == 0
+        val panelColor = keyboardBackgroundColor()
+        keyboardRoot.setPadding(
+            dp(if (glassStyle) 9 else 4),
+            dp(if (glassStyle) 9 else 4),
+            dp(if (glassStyle) 9 else 4),
+            dp(if (glassStyle) 10 else 4)
+        )
+        keyboardRoot.background = GradientDrawable().apply {
+            setColor(panelColor)
+            cornerRadius = dp(if (glassStyle) 26 else 12).toFloat()
+            setStroke(
+                dp(1),
+                if (glassStyle) Color.argb(75, 255, 255, 255)
+                else Color.TRANSPARENT
+            )
+        }
+        keyboardRoot.clipToOutline = true
         addToolbar()
 
         if (suggestionsEnabled && !symbolsMode && !emojiOpen) addSuggestionRow()
@@ -327,16 +344,17 @@ class MyKeyboardService : InputMethodService() {
             setTextColor(textColor)
             background = GradientDrawable().apply {
                 setColor(keyColor)
-                val presetRadius = when (keyboardStyle) { 0 -> 11; 1 -> 6; else -> 9 }
-                cornerRadius = dp(if (compact) 9 else if (colorTheme == 0) presetRadius else keyRadius).toFloat()
+                val presetRadius = when (keyboardStyle) { 0 -> 11; 1 -> 15; else -> 9 }
+                cornerRadius = dp(if (compact) 12 else if (colorTheme == 0) presetRadius else keyRadius).toFloat()
                 val stroke = when {
+                    keyboardStyle == 1 && colorTheme == 0 ->
+                        if (darkTheme) Color.argb(95, 255, 255, 255) else Color.argb(135, 255, 255, 255)
                     darkTheme -> Color.rgb(64, 70, 82)
                     colorTheme != 0 -> Color.rgb(213, 219, 228)
                     keyboardStyle == 0 -> Color.rgb(224, 227, 233)
-                    keyboardStyle == 1 -> Color.rgb(247, 248, 250)
                     else -> Color.rgb(205, 211, 221)
                 }
-                setStroke(dp(if (keyboardStyle == 1 && colorTheme == 0) 0 else 1), stroke)
+                setStroke(dp(1), stroke)
             }
             setOnClickListener {
                 if (keySound) playSoundEffect(android.view.SoundEffectConstants.CLICK)
@@ -393,6 +411,7 @@ class MyKeyboardService : InputMethodService() {
     }
 
     private fun keyboardBackgroundColor(): Int = when {
+        darkTheme && keyboardStyle == 1 && colorTheme == 0 -> Color.argb(205, 24, 28, 37)
         darkTheme -> Color.rgb(27, 30, 36)
         colorTheme != 0 -> when (colorTheme) {
             1 -> Color.rgb(24, 55, 82)
@@ -401,11 +420,15 @@ class MyKeyboardService : InputMethodService() {
             else -> Color.rgb(54, 43, 82)
         }
         keyboardStyle == 0 -> Color.rgb(232, 234, 239)
-        keyboardStyle == 1 -> Color.rgb(210, 214, 221)
+        keyboardStyle == 1 -> Color.argb(190, 220, 226, 237)
         else -> Color.rgb(216, 222, 232)
     }
 
     private fun keyBackgroundColor(special: Boolean): Int {
+        if (darkTheme && keyboardStyle == 1 && colorTheme == 0) {
+            return if (special) Color.argb(190, 91, 101, 119)
+            else Color.argb(215, 54, 62, 76)
+        }
         if (darkTheme) return if (special) Color.rgb(76, 84, 98) else Color.rgb(48, 53, 63)
         if (colorTheme != 0) return when (colorTheme) {
             1 -> if (special) Color.rgb(47, 105, 145) else Color.rgb(37, 77, 111)
@@ -415,7 +438,7 @@ class MyKeyboardService : InputMethodService() {
         }
         return when (keyboardStyle) {
             0 -> if (special) Color.rgb(213, 218, 227) else Color.WHITE
-            1 -> if (special) Color.rgb(174, 180, 190) else Color.WHITE
+            1 -> if (special) Color.argb(165, 255, 255, 255) else Color.argb(218, 255, 255, 255)
             else -> if (special) Color.rgb(194, 207, 229) else Color.rgb(250, 250, 255)
         }
     }
