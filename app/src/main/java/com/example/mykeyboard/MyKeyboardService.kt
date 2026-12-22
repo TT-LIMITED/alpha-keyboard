@@ -40,6 +40,9 @@ class MyKeyboardService : InputMethodService() {
     private lateinit var keyboardRoot: LinearLayout
     private val letterButtons = mutableListOf<Pair<Button, String>>()
     private var shiftButton: Button? = null
+    private var lastSpaceTime = 0L
+    private val longSymbols = "е:ё a:@ s:# d:₽ f:_ g:& h:- j:+ k:( l:) z:* x:\" c:' v:: b:; n:! m:? ф:@ ы:# в:₽ а:_ п:& р:- о:+ л:( д:) ж:/ э:\" я:* ч:\" с:' м:: и:; т:! ь:?"
+        .split(" ").associate { it.substring(0, 1) to it.substring(2) }
 
     private val russianWords = listOf(
         "а", "автор", "автоматически", "адрес", "аккуратно", "алло", "апельсин",
@@ -265,10 +268,10 @@ class MyKeyboardService : InputMethodService() {
         keys.forEach { key ->
             val letter = key.length == 1 && key[0].isLetter()
             val shown = if (isShifted && letter) key.uppercase() else key
-            val yo: (() -> Unit)? = if (key == "е") {
-                { commit(if (isShifted) "Ё" else "ё"); setShift(false) }
-            } else null
-            val button = addKey(row, shown, weight, longAction = yo) {
+            val alternative: (() -> Unit)? = longSymbols[key]?.let { symbol ->
+                { commit(if (isShifted) symbol.uppercase() else symbol); setShift(false) }
+            }
+            val button = addKey(row, shown, weight, longAction = alternative) {
                 commit(if (isShifted && letter) key.uppercase() else key)
                 if (letter) setShift(false)
             }
@@ -316,10 +319,65 @@ class MyKeyboardService : InputMethodService() {
             renderKeyboard()
         }
         addKey(row, ",", 0.75f) { commit(",") }
-        addKey(row, "Пробел", 4.1f, longAction = { toggleLanguage() }) { commit(" ") }
+        val space = addKey(row, "Пробел", 4.1f, longAction = { toggleLanguage() }) { typeSpace() }
+        addCursorSwipe(space)
         addKey(row, ".", 0.75f) { commit(".") }
         addKey(row, "↵", 1.25f) { sendEnter() }
         keyboardRoot.addView(row, rowParams(keyHeight))
+    }
+
+    // Двойной пробел после слова ставит точку
+    private fun typeSpace() {
+        val connection = currentInputConnection ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        val before = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+        val textField = (currentInputEditorInfo?.inputType ?: 0) and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
+        if (textField && now - lastSpaceTime < 600 && before.length == 2 &&
+            before[0].isLetterOrDigit() && before[1] == ' '
+        ) {
+            connection.deleteSurroundingText(1, 0)
+            commit(". ")
+            lastSpaceTime = 0L
+        } else {
+            commit(" ")
+            lastSpaceTime = now
+        }
+    }
+
+    // Свайп по пробелу двигает курсор
+    private fun addCursorSwipe(space: Button) {
+        var lastX = 0f
+        var swiping = false
+        space.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    lastX = event.rawX
+                    swiping = false
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val distance = event.rawX - lastX
+                    if (kotlin.math.abs(distance) >= dp(if (swiping) 10 else 24)) {
+                        swiping = true
+                        lastX = event.rawX
+                        view.cancelLongPress()
+                        view.isPressed = false
+                        moveCursor(distance > 0)
+                    }
+                    swiping
+                }
+                android.view.MotionEvent.ACTION_UP -> swiping
+                else -> false
+            }
+        }
+    }
+
+    private fun moveCursor(right: Boolean) {
+        val connection = currentInputConnection ?: return
+        val text = if (right) connection.getTextAfterCursor(1, 0) else connection.getTextBeforeCursor(1, 0)
+        if (!text.isNullOrEmpty()) {
+            sendDownUpKeyEvents(if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+        }
     }
 
     private fun addKey(
