@@ -7,6 +7,10 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.SuperscriptSpan
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -159,7 +163,7 @@ class MyKeyboardService : InputMethodService() {
         val firstLetters = if (isEnglish)
             listOf("q","w","e","r","t","y","u","i","o","p","[","]")
         else
-            listOf("й","ц","у","к","е","н","г","ш","щ","з","х","[")
+            listOf("й","ц","у","к","е","н","г","ш","щ","з","х")
         val secondLetters = if (isEnglish)
             listOf("a","s","d","f","g","h","j","k","l",";","'")
         else
@@ -176,7 +180,11 @@ class MyKeyboardService : InputMethodService() {
         }
         firstLetters.forEachIndexed { index, letter ->
             val shown = if ((isShifted || shouldAutoCapitalize()) && letter.length == 1) letter.uppercase() else letter
-            val label = if (numberRow && index < numberMarks.size) shown + numberMarks[index] else shown
+            val label = when {
+                !isEnglish && index == 10 -> shown + "["
+                numberRow && index < numberMarks.size -> shown + numberMarks[index]
+                else -> shown
+            }
             addKey(firstRow, label, 1f, inputText = shown) {
                 commit(shown)
                 if (isShifted) isShifted = false
@@ -392,7 +400,12 @@ class MyKeyboardService : InputMethodService() {
             else -> Color.rgb(35, 39, 47)
         }
         val button = Button(this).apply {
-            text = label
+            text = if (!isEnglish && label.endsWith("[") && label.length >= 2) {
+                SpannableString(label).apply {
+                    setSpan(RelativeSizeSpan(0.62f), label.length - 1, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(SuperscriptSpan(), label.length - 1, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            } else label
             textSize = when {
                 compact -> 12f
                 label == "Пробел" -> (keyTextSize - 4).coerceAtLeast(10).toFloat()
