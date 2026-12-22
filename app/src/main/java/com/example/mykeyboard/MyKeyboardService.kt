@@ -7,6 +7,10 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.SuperscriptSpan
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -17,6 +21,7 @@ import android.widget.LinearLayout
 class MyKeyboardService : InputMethodService() {
     private var isEnglish = false
     private var isShifted = false
+    private var shiftManuallySet = false
     private var darkTheme = false
     private var keySound = false
     private var keyVibration = false
@@ -89,7 +94,8 @@ class MyKeyboardService : InputMethodService() {
         loadSettings()
         val inputClass = info?.inputType?.and(InputType.TYPE_MASK_CLASS)
         numericMode = inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE
-        isShifted = shouldAutoCapitalize()
+        isShifted = false
+        shiftManuallySet = false
         renderKeyboard()
     }
 
@@ -113,12 +119,29 @@ class MyKeyboardService : InputMethodService() {
         showLanguage = prefs.getBoolean("show_language", true)
     }
 
+    private fun shiftActive(): Boolean = if (shiftManuallySet) isShifted else shouldAutoCapitalize()
+
     private fun renderKeyboard() {
         if (!::keyboardRoot.isInitialized) return
         keyboardRoot.removeAllViews()
-        keyboardRoot.setBackgroundColor(keyboardBackgroundColor())
-        addToolbar()
-
+        val glassStyle = keyboardStyle == 1 && colorTheme == 0
+        val panelColor = keyboardBackgroundColor()
+        keyboardRoot.setPadding(
+            dp(if (glassStyle) 9 else 4),
+            dp(if (glassStyle) 9 else 4),
+            dp(if (glassStyle) 9 else 4),
+            dp(if (glassStyle) 10 else 4)
+        )
+        keyboardRoot.background = GradientDrawable().apply {
+            setColor(panelColor)
+            cornerRadius = dp(if (glassStyle) 26 else 12).toFloat()
+            setStroke(
+                dp(1),
+                if (glassStyle) Color.argb(75, 255, 255, 255)
+                else Color.TRANSPARENT
+            )
+        }
+        keyboardRoot.clipToOutline = true
         if (suggestionsEnabled && !symbolsMode && !emojiOpen) addSuggestionRow()
         if (emojiOpen) {
             addKeyRow(listOf("😀", "😂", "🥰", "😍", "👍", "❤️", "🔥", "🎉", "😊", "😭"), 1f)
@@ -135,18 +158,85 @@ class MyKeyboardService : InputMethodService() {
             addKeyRow(listOf("@","#","$","%","&","-","+","(",")","/"), 1f)
             addKeyRow(listOf("*","\"","'",":",";","!","?"), 1f)
         } else {
-            if (numberRow) addKeyRow(listOf("1","2","3","4","5","6","7","8","9","0"), 1f)
-            val first = if (isEnglish) listOf("q","w","e","r","t","y","u","i","o","p")
-                else listOf("й","ц","у","к","е","н","г","ш","щ","з","х","ъ")
-            val second = if (isEnglish) listOf("a","s","d","f","g","h","j","k","l")
-                else listOf("ф","ы","в","а","п","р","о","л","д","ж","э")
-            val third = if (isEnglish) listOf("z","x","c","v","b","n","m")
-                else listOf("я","ч","с","м","и","т","ь","б","ю")
-            addKeyRow(first, 1f)
-            addKeyRow(second, 1f, inset = 0.35f)
-            addKeyRow(third, 1f, includeShift = true)
+            addAlphabetRows()
         }
         addBottomRow()
+    }
+
+    private fun addAlphabetRows() {
+        val firstLetters = if (isEnglish)
+            listOf("q","w","e","r","t","y","u","i","o","p","[","]")
+        else
+            listOf("й","ц","у","к","е","н","г","ш","щ","з","х")
+        val secondLetters = if (isEnglish)
+            listOf("a","s","d","f","g","h","j","k","l",";","'")
+        else
+            listOf("ф","ы","в","а","п","р","о","л","д","ж","э")
+        val thirdLetters = if (isEnglish)
+            listOf("z","x","c","v","b","n","m",",",".")
+        else
+            listOf("я","ч","с","м","и","т","ь","б","ю")
+
+        val numberMarks = listOf("¹","²","³","⁴","⁵","⁶","⁷","⁸","⁹","⁰")
+        val firstRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val numberKeys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        firstLetters.forEachIndexed { index, letter ->
+            val shown = if (shiftActive() && letter.length == 1) letter.uppercase() else letter
+            val label = when {
+                !isEnglish && index == 10 -> shown + "["
+                numberRow && index < numberMarks.size -> shown + numberMarks[index]
+                else -> shown
+            }
+            addKey(firstRow, label, 1f,
+                longAction = if (index < numberKeys.size) ({ commit(numberKeys[index]) }) else null,
+                inputText = shown
+            ) {
+                commit(shown)
+                if (shiftActive()) { isShifted = false; shiftManuallySet = false }
+                renderKeyboard()
+            }
+        }
+        keyboardRoot.addView(firstRow, rowParams(keyHeight))
+
+        val secondRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        secondLetters.forEach { letter ->
+            val shown = if (shiftActive() && letter.length == 1) letter.uppercase() else letter
+            addKey(secondRow, shown, 1f, inputText = shown) {
+                commit(shown)
+                if (shiftActive()) { isShifted = false; shiftManuallySet = false }
+                refreshSuggestionRow()
+            }
+        }
+        keyboardRoot.addView(secondRow, rowParams(keyHeight, inset = 0.35f))
+
+        val thirdRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        addKey(thirdRow, if (shiftActive()) "⇧" else "↑", 1.35f) {
+            isShifted = !shiftActive()
+            shiftManuallySet = true
+            renderKeyboard()
+        }
+        thirdLetters.forEach { letter ->
+            val shown = if (shiftActive() && letter.length == 1) letter.uppercase() else letter
+            addKey(thirdRow, shown, 1f, inputText = shown) {
+                commit(shown)
+                if (shiftActive()) { isShifted = false; shiftManuallySet = false }
+                refreshSuggestionRow()
+            }
+        }
+        addKey(thirdRow, "⌫", 1.45f) {
+            currentInputConnection?.deleteSurroundingText(1, 0)
+            refreshSuggestionRow()
+        }
+        keyboardRoot.addView(thirdRow, rowParams(keyHeight))
     }
 
     private fun addToolbar() {
@@ -169,7 +259,8 @@ class MyKeyboardService : InputMethodService() {
         isEnglish = !isEnglish
         getSharedPreferences("alpha_keyboard_settings", MODE_PRIVATE).edit()
             .putBoolean("default_english", isEnglish).apply()
-        isShifted = shouldAutoCapitalize()
+        isShifted = false
+        shiftManuallySet = false
         renderKeyboard()
     }
 
@@ -188,27 +279,23 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        if (matches.isEmpty()) {
-            addKey(row, "Alpha Keyboard", 1f, compact = true) { }
-        } else {
-            matches.forEach { candidate ->
-                addKey(row, candidate, 1f, compact = true) {
-                    currentInputConnection?.deleteSurroundingText(word.length, 0)
-                    val replacement = if (word.firstOrNull()?.isUpperCase() == true)
-                        candidate.replaceFirstChar { it.uppercase() } else candidate
-                    commit(replacement)
-                    commit(" ")
-                    isShifted = false
-                    refreshSuggestionRow()
-                }
+        matches.forEach { candidate ->
+            addKey(row, candidate, 1f, compact = true) {
+                currentInputConnection?.deleteSurroundingText(word.length, 0)
+                val replacement = if (word.firstOrNull()?.isUpperCase() == true)
+                    candidate.replaceFirstChar { it.uppercase() } else candidate
+                commit(replacement)
+                commit(" ")
+                isShifted = false
+                refreshSuggestionRow()
             }
         }
-        keyboardRoot.addView(row, 1, rowParams(34))
+        keyboardRoot.addView(row, 0, rowParams(34))
     }
 
     private fun refreshSuggestionRow() {
         if (!suggestionsEnabled || symbolsMode || emojiOpen || numericMode) return
-        if (keyboardRoot.childCount > 1) keyboardRoot.removeViewAt(1)
+        if (keyboardRoot.childCount > 0) keyboardRoot.removeViewAt(0)
         addSuggestionRow()
     }
 
@@ -231,18 +318,19 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        if (includeShift) addKey(row, if (isShifted) "⇧" else "↑", 1.35f) {
-            isShifted = !isShifted
+        if (includeShift) addKey(row, if (shiftActive()) "⇧" else "↑", 1.35f) {
+            isShifted = !shiftActive()
+            shiftManuallySet = true
             renderKeyboard()
         }
-        val autoCapsAtRender = !symbolsMode && shouldAutoCapitalize()
+        val autoCapsAtRender = !symbolsMode && shiftActive()
         keys.forEach { key ->
             val shown = if ((isShifted || autoCapsAtRender) && key.length == 1 && key[0].isLetter())
                 key.uppercase() else key
             addKey(row, shown, weight) {
                 commit(shown)
-                val wasShifted = isShifted
-                if (isShifted) isShifted = false
+                val wasShifted = shiftActive()
+                if (wasShifted) { isShifted = false; shiftManuallySet = false }
                 if (wasShifted || autoCapsAtRender) renderKeyboard()
                 else refreshSuggestionRow()
             }
@@ -284,15 +372,21 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        addKey(row, if (symbolsMode) "ABC" else "?123", 1.35f) {
+        addKey(row, if (symbolsMode) "ABC" else "?123", 1.15f) {
             symbolsMode = !symbolsMode
             emojiOpen = false
             renderKeyboard()
         }
-        addKey(row, ",", 0.75f) { commit(",") }
-        addKey(row, "Пробел", 4.1f, longAction = { toggleLanguage() }) { commit(" ") }
-        addKey(row, ".", 0.75f) { commit(".") }
-        addKey(row, "↵", 1.25f) { sendEnter() }
+        addKey(row, if (isEnglish) "EN" else "RU", 1.05f, longAction = { toggleLanguage() }) {
+            toggleLanguage()
+        }
+        addKey(row, "😊", 1.0f) {
+            emojiOpen = !emojiOpen
+            symbolsMode = false
+            renderKeyboard()
+        }
+        addKey(row, "Пробел", 3.8f, longAction = { toggleLanguage() }) { commit(" ") }
+        addKey(row, "↵", 1.1f) { sendEnter() }
         keyboardRoot.addView(row, rowParams(keyHeight))
     }
 
@@ -302,6 +396,7 @@ class MyKeyboardService : InputMethodService() {
         weight: Float,
         compact: Boolean = false,
         longAction: (() -> Unit)? = null,
+        inputText: String = label,
         action: () -> Unit
     ) {
         val special = label in listOf("⌫", "⇧", "↑", "↵", "?123", "ABC", "EN", "RU", "📋", "😊", "⌄", "⚙")
@@ -312,7 +407,12 @@ class MyKeyboardService : InputMethodService() {
             else -> Color.rgb(35, 39, 47)
         }
         val button = Button(this).apply {
-            text = label
+            text = if (!isEnglish && label.endsWith("[") && label.length >= 2) {
+                SpannableString(label).apply {
+                    setSpan(RelativeSizeSpan(0.62f), label.length - 1, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(SuperscriptSpan(), label.length - 1, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            } else label
             textSize = when {
                 compact -> 12f
                 label == "Пробел" -> (keyTextSize - 4).coerceAtLeast(10).toFloat()
@@ -327,16 +427,17 @@ class MyKeyboardService : InputMethodService() {
             setTextColor(textColor)
             background = GradientDrawable().apply {
                 setColor(keyColor)
-                val presetRadius = when (keyboardStyle) { 0 -> 11; 1 -> 6; else -> 9 }
-                cornerRadius = dp(if (compact) 9 else if (colorTheme == 0) presetRadius else keyRadius).toFloat()
+                val presetRadius = when (keyboardStyle) { 0 -> 11; 1 -> 15; else -> 9 }
+                cornerRadius = dp(if (compact) 12 else if (colorTheme == 0) presetRadius else keyRadius).toFloat()
                 val stroke = when {
+                    keyboardStyle == 1 && colorTheme == 0 ->
+                        if (darkTheme) Color.argb(95, 255, 255, 255) else Color.argb(135, 255, 255, 255)
                     darkTheme -> Color.rgb(64, 70, 82)
                     colorTheme != 0 -> Color.rgb(213, 219, 228)
                     keyboardStyle == 0 -> Color.rgb(224, 227, 233)
-                    keyboardStyle == 1 -> Color.rgb(247, 248, 250)
                     else -> Color.rgb(205, 211, 221)
                 }
-                setStroke(dp(if (keyboardStyle == 1 && colorTheme == 0) 0 else 1), stroke)
+                setStroke(dp(1), stroke)
             }
             setOnClickListener {
                 if (keySound) playSoundEffect(android.view.SoundEffectConstants.CLICK)
@@ -393,6 +494,7 @@ class MyKeyboardService : InputMethodService() {
     }
 
     private fun keyboardBackgroundColor(): Int = when {
+        darkTheme && keyboardStyle == 1 && colorTheme == 0 -> Color.argb(205, 24, 28, 37)
         darkTheme -> Color.rgb(27, 30, 36)
         colorTheme != 0 -> when (colorTheme) {
             1 -> Color.rgb(24, 55, 82)
@@ -401,11 +503,15 @@ class MyKeyboardService : InputMethodService() {
             else -> Color.rgb(54, 43, 82)
         }
         keyboardStyle == 0 -> Color.rgb(232, 234, 239)
-        keyboardStyle == 1 -> Color.rgb(210, 214, 221)
+        keyboardStyle == 1 -> Color.argb(190, 220, 226, 237)
         else -> Color.rgb(216, 222, 232)
     }
 
     private fun keyBackgroundColor(special: Boolean): Int {
+        if (darkTheme && keyboardStyle == 1 && colorTheme == 0) {
+            return if (special) Color.argb(190, 91, 101, 119)
+            else Color.argb(215, 54, 62, 76)
+        }
         if (darkTheme) return if (special) Color.rgb(76, 84, 98) else Color.rgb(48, 53, 63)
         if (colorTheme != 0) return when (colorTheme) {
             1 -> if (special) Color.rgb(47, 105, 145) else Color.rgb(37, 77, 111)
@@ -415,7 +521,7 @@ class MyKeyboardService : InputMethodService() {
         }
         return when (keyboardStyle) {
             0 -> if (special) Color.rgb(213, 218, 227) else Color.WHITE
-            1 -> if (special) Color.rgb(174, 180, 190) else Color.WHITE
+            1 -> if (special) Color.argb(165, 255, 255, 255) else Color.argb(218, 255, 255, 255)
             else -> if (special) Color.rgb(194, 207, 229) else Color.rgb(250, 250, 255)
         }
     }
