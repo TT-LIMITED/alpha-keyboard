@@ -64,7 +64,7 @@ class MainActivity : Activity() {
             setTextColor(secondaryText)
         })
         preview.addView(TextView(this).apply {
-            text = "й¹ ц² у³ к⁴ е⁵ н⁶ г⁷ ш⁸ щ⁹ з⁰ х⁽[\nф  ы  в  а  п  р  о  л  д  ж  э\n⇧  я  ч  с  м  и  т  ь  б  ю  ⌫\n?123   RU   😊       Пробел      ↵"
+            text = "й¹ ц² у³ к⁴ е⁵ н⁶ г⁷ ш⁸ щ⁹ з⁰ х[\nф  ы  в  а  п  р  о  л  д  ж  э\n⇧  я  ч  с  м  и  т  ь  б  ю  ⌫\n?123   RU   😊       Пробел      ↵"
             textSize = 18f
             setLineSpacing(dp(5).toFloat(), 1f)
             setTextColor(primaryText)
