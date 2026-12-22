@@ -269,19 +269,15 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        if (matches.isEmpty()) {
-            addKey(row, "Alpha Keyboard", 1f, compact = true) { }
-        } else {
-            matches.forEach { candidate ->
-                addKey(row, candidate, 1f, compact = true) {
-                    currentInputConnection?.deleteSurroundingText(word.length, 0)
-                    val replacement = if (word.firstOrNull()?.isUpperCase() == true)
-                        candidate.replaceFirstChar { it.uppercase() } else candidate
-                    commit(replacement)
-                    commit(" ")
-                    isShifted = false
-                    refreshSuggestionRow()
-                }
+        matches.forEach { candidate ->
+            addKey(row, candidate, 1f, compact = true) {
+                currentInputConnection?.deleteSurroundingText(word.length, 0)
+                val replacement = if (word.firstOrNull()?.isUpperCase() == true)
+                    candidate.replaceFirstChar { it.uppercase() } else candidate
+                commit(replacement)
+                commit(" ")
+                isShifted = false
+                refreshSuggestionRow()
             }
         }
         keyboardRoot.addView(row, 0, rowParams(34))
