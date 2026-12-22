@@ -130,7 +130,7 @@ class MainActivity : Activity() {
     }
 
     private fun addKeyboardStyleSetting(parent: LinearLayout) {
-        val names = listOf("Samsung One UI", "iOS", "Android")
+        val names = listOf("Samsung One UI", "iOS Glass", "Android")
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
