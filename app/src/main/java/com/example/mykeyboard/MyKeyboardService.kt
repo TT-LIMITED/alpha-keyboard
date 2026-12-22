@@ -206,10 +206,10 @@ class MyKeyboardService : InputMethodService() {
             gravity = Gravity.CENTER
         }
         secondLetters.forEach { letter ->
-            val shown = if ((isShifted || shouldAutoCapitalize()) && letter.length == 1) letter.uppercase() else letter
+            val shown = if (shiftActive() && letter.length == 1) letter.uppercase() else letter
             addKey(secondRow, shown, 1f, inputText = shown) {
                 commit(shown)
-                if (isShifted) isShifted = false
+                if (shiftActive()) { isShifted = false; shiftManuallySet = false }
                 refreshSuggestionRow()
             }
         }
@@ -225,10 +225,10 @@ class MyKeyboardService : InputMethodService() {
             renderKeyboard()
         }
         thirdLetters.forEach { letter ->
-            val shown = if ((isShifted || shouldAutoCapitalize()) && letter.length == 1) letter.uppercase() else letter
+            val shown = if (shiftActive() && letter.length == 1) letter.uppercase() else letter
             addKey(thirdRow, shown, 1f, inputText = shown) {
                 commit(shown)
-                if (isShifted) isShifted = false
+                if (shiftActive()) { isShifted = false; shiftManuallySet = false }
                 refreshSuggestionRow()
             }
         }
@@ -259,7 +259,8 @@ class MyKeyboardService : InputMethodService() {
         isEnglish = !isEnglish
         getSharedPreferences("alpha_keyboard_settings", MODE_PRIVATE).edit()
             .putBoolean("default_english", isEnglish).apply()
-        isShifted = shouldAutoCapitalize()
+        isShifted = false
+        shiftManuallySet = false
         renderKeyboard()
     }
 
@@ -317,11 +318,12 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        if (includeShift) addKey(row, if (isShifted) "⇧" else "↑", 1.35f) {
-            isShifted = !isShifted
+        if (includeShift) addKey(row, if (shiftActive()) "⇧" else "↑", 1.35f) {
+            isShifted = !shiftActive()
+            shiftManuallySet = true
             renderKeyboard()
         }
-        val autoCapsAtRender = !symbolsMode && shouldAutoCapitalize()
+        val autoCapsAtRender = !symbolsMode && shiftActive()
         keys.forEach { key ->
             val shown = if ((isShifted || autoCapsAtRender) && key.length == 1 && key[0].isLetter())
                 key.uppercase() else key
