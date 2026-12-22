@@ -284,12 +284,12 @@ class MyKeyboardService : InputMethodService() {
                 }
             }
         }
-        keyboardRoot.addView(row, 1, rowParams(34))
+        keyboardRoot.addView(row, 0, rowParams(34))
     }
 
     private fun refreshSuggestionRow() {
         if (!suggestionsEnabled || symbolsMode || emojiOpen || numericMode) return
-        if (keyboardRoot.childCount > 1) keyboardRoot.removeViewAt(1)
+        if (keyboardRoot.childCount > 0) keyboardRoot.removeViewAt(0)
         addSuggestionRow()
     }
 
