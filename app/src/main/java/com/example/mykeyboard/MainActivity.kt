@@ -64,7 +64,7 @@ class MainActivity : Activity() {
             setTextColor(secondaryText)
         })
         preview.addView(TextView(this).apply {
-            text = "q  w  e  r  t  y  u  i  o  p\na  s  d  f  g  h  j  k  l\n⇧   z  x  c  v  b  n  m   ⌫"
+            text = "й¹ ц² у³ к⁴ е⁵ н⁶ г⁷ ш⁸ щ⁹ з⁰ х [\nф  ы  в  а  п  р  о  л  д  ж  э\n⇧  я  ч  с  м  и  т  ь  б  ю  ⌫\n?123   RU   😊       Пробел      ↵"
             textSize = 18f
             setLineSpacing(dp(5).toFloat(), 1f)
             setTextColor(primaryText)
@@ -88,7 +88,7 @@ class MainActivity : Activity() {
         addSetting(page, "Показывать переключатель языка", "show_language", true)
 
         addSection(page, "УДОБСТВО ВВОДА")
-        addSetting(page, "Ряд цифр", "number_row", true)
+        addSetting(page, "Цифры над буквами", "number_row", true)
         addSetting(page, "Подсказки слов", "suggestions", true)
         addSetting(page, "Английский по умолчанию", "default_english", false)
 
