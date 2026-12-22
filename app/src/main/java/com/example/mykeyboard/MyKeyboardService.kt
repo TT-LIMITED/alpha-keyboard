@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 class MyKeyboardService : InputMethodService() {
     private var isEnglish = false
     private var isShifted = false
+    private var shiftManuallySet = false
     private var darkTheme = false
     private var keySound = false
     private var keyVibration = false
@@ -93,7 +94,8 @@ class MyKeyboardService : InputMethodService() {
         loadSettings()
         val inputClass = info?.inputType?.and(InputType.TYPE_MASK_CLASS)
         numericMode = inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE
-        isShifted = shouldAutoCapitalize()
+        isShifted = false
+        shiftManuallySet = false
         renderKeyboard()
     }
 
@@ -116,6 +118,8 @@ class MyKeyboardService : InputMethodService() {
         showSettings = prefs.getBoolean("show_settings", true)
         showLanguage = prefs.getBoolean("show_language", true)
     }
+
+    private fun shiftActive(): Boolean = if (shiftManuallySet) isShifted else shouldAutoCapitalize()
 
     private fun renderKeyboard() {
         if (!::keyboardRoot.isInitialized) return
@@ -178,16 +182,20 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
+        val numberKeys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
         firstLetters.forEachIndexed { index, letter ->
-            val shown = if ((isShifted || shouldAutoCapitalize()) && letter.length == 1) letter.uppercase() else letter
+            val shown = if (shiftActive() && letter.length == 1) letter.uppercase() else letter
             val label = when {
                 !isEnglish && index == 10 -> shown + "["
                 numberRow && index < numberMarks.size -> shown + numberMarks[index]
                 else -> shown
             }
-            addKey(firstRow, label, 1f, inputText = shown) {
+            addKey(firstRow, label, 1f,
+                longAction = if (index < numberKeys.size) ({ commit(numberKeys[index]) }) else null,
+                inputText = shown
+            ) {
                 commit(shown)
-                if (isShifted) isShifted = false
+                if (shiftActive()) { isShifted = false; shiftManuallySet = false }
                 renderKeyboard()
             }
         }
@@ -211,8 +219,9 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        addKey(thirdRow, if (isShifted) "⇧" else "↑", 1.35f) {
-            isShifted = !isShifted
+        addKey(thirdRow, if (shiftActive()) "⇧" else "↑", 1.35f) {
+            isShifted = !shiftActive()
+            shiftManuallySet = true
             renderKeyboard()
         }
         thirdLetters.forEach { letter ->
@@ -318,8 +327,8 @@ class MyKeyboardService : InputMethodService() {
                 key.uppercase() else key
             addKey(row, shown, weight) {
                 commit(shown)
-                val wasShifted = isShifted
-                if (isShifted) isShifted = false
+                val wasShifted = shiftActive()
+                if (wasShifted) { isShifted = false; shiftManuallySet = false }
                 if (wasShifted || autoCapsAtRender) renderKeyboard()
                 else refreshSuggestionRow()
             }
