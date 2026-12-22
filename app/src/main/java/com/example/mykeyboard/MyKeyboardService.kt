@@ -134,8 +134,6 @@ class MyKeyboardService : InputMethodService() {
             )
         }
         keyboardRoot.clipToOutline = true
-        addToolbar()
-
         if (suggestionsEnabled && !symbolsMode && !emojiOpen) addSuggestionRow()
         if (emojiOpen) {
             addKeyRow(listOf("😀", "😂", "🥰", "😍", "👍", "❤️", "🔥", "🎉", "😊", "😭"), 1f)
@@ -152,18 +150,76 @@ class MyKeyboardService : InputMethodService() {
             addKeyRow(listOf("@","#","$","%","&","-","+","(",")","/"), 1f)
             addKeyRow(listOf("*","\"","'",":",";","!","?"), 1f)
         } else {
-            if (numberRow) addKeyRow(listOf("1","2","3","4","5","6","7","8","9","0"), 1f)
-            val first = if (isEnglish) listOf("q","w","e","r","t","y","u","i","o","p")
-                else listOf("й","ц","у","к","е","н","г","ш","щ","з","х","ъ")
-            val second = if (isEnglish) listOf("a","s","d","f","g","h","j","k","l")
-                else listOf("ф","ы","в","а","п","р","о","л","д","ж","э")
-            val third = if (isEnglish) listOf("z","x","c","v","b","n","m")
-                else listOf("я","ч","с","м","и","т","ь","б","ю")
-            addKeyRow(first, 1f)
-            addKeyRow(second, 1f, inset = 0.35f)
-            addKeyRow(third, 1f, includeShift = true)
+            addAlphabetRows()
         }
         addBottomRow()
+    }
+
+    private fun addAlphabetRows() {
+        val firstLetters = if (isEnglish)
+            listOf("q","w","e","r","t","y","u","i","o","p","[","]")
+        else
+            listOf("й","ц","у","к","е","н","г","ш","щ","з","х","ъ")
+        val secondLetters = if (isEnglish)
+            listOf("a","s","d","f","g","h","j","k","l",";","'")
+        else
+            listOf("ф","ы","в","а","п","р","о","л","д","ж","э")
+        val thirdLetters = if (isEnglish)
+            listOf("z","x","c","v","b","n","m",",",".")
+        else
+            listOf("я","ч","с","м","и","т","ь","б","ю")
+
+        val numberMarks = listOf("¹","²","³","⁴","⁵","⁶","⁷","⁸","⁹","⁰")
+        val firstRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        firstLetters.forEachIndexed { index, letter ->
+            val shown = if ((isShifted || shouldAutoCapitalize()) && letter.length == 1) letter.uppercase() else letter
+            val label = if (index < numberMarks.size) shown + numberMarks[index] else shown
+            addKey(firstRow, label, 1f, inputText = shown) {
+                commit(shown)
+                if (isShifted) isShifted = false
+                renderKeyboard()
+            }
+        }
+        keyboardRoot.addView(firstRow, rowParams(keyHeight))
+
+        val secondRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        secondLetters.forEach { letter ->
+            val shown = if ((isShifted || shouldAutoCapitalize()) && letter.length == 1) letter.uppercase() else letter
+            addKey(secondRow, shown, 1f, inputText = shown) {
+                commit(shown)
+                if (isShifted) isShifted = false
+                refreshSuggestionRow()
+            }
+        }
+        keyboardRoot.addView(secondRow, rowParams(keyHeight, inset = 0.35f))
+
+        val thirdRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        addKey(thirdRow, if (isShifted) "⇧" else "↑", 1.35f) {
+            isShifted = !isShifted
+            renderKeyboard()
+        }
+        thirdLetters.forEach { letter ->
+            val shown = if ((isShifted || shouldAutoCapitalize()) && letter.length == 1) letter.uppercase() else letter
+            addKey(thirdRow, shown, 1f, inputText = shown) {
+                commit(shown)
+                if (isShifted) isShifted = false
+                refreshSuggestionRow()
+            }
+        }
+        addKey(thirdRow, "⌫", 1.45f) {
+            currentInputConnection?.deleteSurroundingText(1, 0)
+            refreshSuggestionRow()
+        }
+        keyboardRoot.addView(thirdRow, rowParams(keyHeight))
     }
 
     private fun addToolbar() {
@@ -301,15 +357,21 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        addKey(row, if (symbolsMode) "ABC" else "?123", 1.35f) {
+        addKey(row, if (symbolsMode) "ABC" else "?123", 1.15f) {
             symbolsMode = !symbolsMode
             emojiOpen = false
             renderKeyboard()
         }
-        addKey(row, ",", 0.75f) { commit(",") }
-        addKey(row, "Пробел", 4.1f, longAction = { toggleLanguage() }) { commit(" ") }
-        addKey(row, ".", 0.75f) { commit(".") }
-        addKey(row, "↵", 1.25f) { sendEnter() }
+        addKey(row, if (isEnglish) "EN" else "RU", 1.05f, longAction = { toggleLanguage() }) {
+            toggleLanguage()
+        }
+        addKey(row, "😊", 1.0f) {
+            emojiOpen = !emojiOpen
+            symbolsMode = false
+            renderKeyboard()
+        }
+        addKey(row, "Пробел", 3.8f, longAction = { toggleLanguage() }) { commit(" ") }
+        addKey(row, "↵", 1.1f) { sendEnter() }
         keyboardRoot.addView(row, rowParams(keyHeight))
     }
 
@@ -319,6 +381,7 @@ class MyKeyboardService : InputMethodService() {
         weight: Float,
         compact: Boolean = false,
         longAction: (() -> Unit)? = null,
+        inputText: String = label,
         action: () -> Unit
     ) {
         val special = label in listOf("⌫", "⇧", "↑", "↵", "?123", "ABC", "EN", "RU", "📋", "😊", "⌄", "⚙")
