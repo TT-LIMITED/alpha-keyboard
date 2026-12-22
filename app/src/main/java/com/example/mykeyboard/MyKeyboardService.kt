@@ -159,7 +159,7 @@ class MyKeyboardService : InputMethodService() {
         val firstLetters = if (isEnglish)
             listOf("q","w","e","r","t","y","u","i","o","p","[","]")
         else
-            listOf("й","ц","у","к","е","н","г","ш","щ","з","х","ъ")
+            listOf("й","ц","у","к","е","н","г","ш","щ","з","х","[")
         val secondLetters = if (isEnglish)
             listOf("a","s","d","f","g","h","j","k","l",";","'")
         else
@@ -176,7 +176,7 @@ class MyKeyboardService : InputMethodService() {
         }
         firstLetters.forEachIndexed { index, letter ->
             val shown = if ((isShifted || shouldAutoCapitalize()) && letter.length == 1) letter.uppercase() else letter
-            val label = if (index < numberMarks.size) shown + numberMarks[index] else shown
+            val label = if (numberRow && index < numberMarks.size) shown + numberMarks[index] else shown
             addKey(firstRow, label, 1f, inputText = shown) {
                 commit(shown)
                 if (isShifted) isShifted = false
