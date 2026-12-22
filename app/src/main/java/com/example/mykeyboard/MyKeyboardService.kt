@@ -11,6 +11,8 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.icu.text.BreakIterator
 import android.widget.Button
 import android.widget.LinearLayout
 
@@ -36,6 +38,8 @@ class MyKeyboardService : InputMethodService() {
     private var showSettings = true
     private var showLanguage = true
     private lateinit var keyboardRoot: LinearLayout
+    private val letterButtons = mutableListOf<Pair<Button, String>>()
+    private var shiftButton: Button? = null
 
     private val russianWords = listOf(
         "а", "автор", "автоматически", "адрес", "аккуратно", "алло", "апельсин",
@@ -87,15 +91,36 @@ class MyKeyboardService : InputMethodService() {
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         loadSettings()
+        if (!restarting) {
+            symbolsMode = false
+            emojiOpen = false
+        }
         val inputClass = info?.inputType?.and(InputType.TYPE_MASK_CLASS)
         numericMode = inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE
         isShifted = shouldAutoCapitalize()
         renderKeyboard()
     }
 
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
+        candidatesStart: Int, candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (!::keyboardRoot.isInitialized) return
+        setShift(shouldAutoCapitalize())
+        refreshSuggestionRow()
+    }
+
+    // Меняет только подписи: пересоздание клавиш прервало бы удержание ⌫
+    private fun setShift(value: Boolean) {
+        isShifted = value
+        shiftButton?.text = if (value) "⇧" else "↑"
+        letterButtons.forEach { (button, key) -> button.text = if (value) key.uppercase() else key }
+    }
+
     private fun loadSettings() {
         val prefs = getSharedPreferences("alpha_keyboard_settings", MODE_PRIVATE)
-        isEnglish = prefs.getBoolean("default_english", false)
+        isEnglish = prefs.getBoolean("current_english", prefs.getBoolean("default_english", false))
         darkTheme = prefs.getBoolean("dark_theme", false)
         keySound = prefs.getBoolean("key_sound", false)
         keyVibration = prefs.getBoolean("key_vibration", false)
@@ -104,9 +129,10 @@ class MyKeyboardService : InputMethodService() {
         keyHeight = prefs.getInt("key_height", 48).coerceIn(36, 72)
         keyTextSize = prefs.getInt("key_text_size", 16).coerceIn(12, 24)
         keySpacing = prefs.getInt("key_spacing", 2).coerceIn(0, 8)
-        keyRadius = prefs.getInt("key_radius", 7).coerceIn(0, 20)
         colorTheme = prefs.getInt("color_theme", 0).coerceIn(0, 4)
         keyboardStyle = prefs.getInt("keyboard_style", 0).coerceIn(0, 2)
+        val presetRadius = when (keyboardStyle) { 0 -> 11; 1 -> 6; else -> 9 }
+        keyRadius = prefs.getInt("key_radius", presetRadius).coerceIn(0, 20)
         showClipboard = prefs.getBoolean("show_clipboard", true)
         showEmoji = prefs.getBoolean("show_emoji", true)
         showSettings = prefs.getBoolean("show_settings", true)
@@ -116,10 +142,12 @@ class MyKeyboardService : InputMethodService() {
     private fun renderKeyboard() {
         if (!::keyboardRoot.isInitialized) return
         keyboardRoot.removeAllViews()
+        letterButtons.clear()
+        shiftButton = null
         keyboardRoot.setBackgroundColor(keyboardBackgroundColor())
         addToolbar()
 
-        if (suggestionsEnabled && !symbolsMode && !emojiOpen) addSuggestionRow()
+        if (suggestionsEnabled && !symbolsMode && !emojiOpen && !numericMode) addSuggestionRow()
         if (emojiOpen) {
             addKeyRow(listOf("😀", "😂", "🥰", "😍", "👍", "❤️", "🔥", "🎉", "😊", "😭"), 1f)
             addKeyRow(listOf("😉", "😎", "🙏", "👏", "✨", "💯", "🤔", "🙌", "😴", "💙"), 1f)
@@ -162,13 +190,13 @@ class MyKeyboardService : InputMethodService() {
         if (showLanguage) addKey(row, if (isEnglish) "EN" else "RU", 1f,
             longAction = { toggleLanguage() }) { toggleLanguage() }
         addKey(row, "⌄", 1f) { requestHideSelf(0) }
-        keyboardRoot.addView(row, rowParams(38))
+        keyboardRoot.addView(row, rowParams(40))
     }
 
     private fun toggleLanguage() {
         isEnglish = !isEnglish
         getSharedPreferences("alpha_keyboard_settings", MODE_PRIVATE).edit()
-            .putBoolean("default_english", isEnglish).apply()
+            .putBoolean("current_english", isEnglish).apply()
         isShifted = shouldAutoCapitalize()
         renderKeyboard()
     }
@@ -198,8 +226,6 @@ class MyKeyboardService : InputMethodService() {
                         candidate.replaceFirstChar { it.uppercase() } else candidate
                     commit(replacement)
                     commit(" ")
-                    isShifted = false
-                    refreshSuggestionRow()
                 }
             }
         }
@@ -218,7 +244,9 @@ class MyKeyboardService : InputMethodService() {
 
     private fun shouldAutoCapitalize(): Boolean {
         val connection = currentInputConnection ?: return false
-        return connection.getCursorCapsMode(InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0
+        val type = currentInputEditorInfo?.inputType ?: return false
+        if (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        return connection.getCursorCapsMode(type) != 0
     }
 
     private fun addKeyRow(
@@ -231,26 +259,22 @@ class MyKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        if (includeShift) addKey(row, if (isShifted) "⇧" else "↑", 1.35f) {
-            isShifted = !isShifted
-            renderKeyboard()
+        if (includeShift) shiftButton = addKey(row, if (isShifted) "⇧" else "↑", 1.35f) {
+            setShift(!isShifted)
         }
-        val autoCapsAtRender = !symbolsMode && shouldAutoCapitalize()
         keys.forEach { key ->
-            val shown = if ((isShifted || autoCapsAtRender) && key.length == 1 && key[0].isLetter())
-                key.uppercase() else key
-            addKey(row, shown, weight) {
-                commit(shown)
-                val wasShifted = isShifted
-                if (isShifted) isShifted = false
-                if (wasShifted || autoCapsAtRender) renderKeyboard()
-                else refreshSuggestionRow()
+            val letter = key.length == 1 && key[0].isLetter()
+            val shown = if (isShifted && letter) key.uppercase() else key
+            val yo: (() -> Unit)? = if (key == "е") {
+                { commit(if (isShifted) "Ё" else "ё"); setShift(false) }
+            } else null
+            val button = addKey(row, shown, weight, longAction = yo) {
+                commit(if (isShifted && letter) key.uppercase() else key)
+                if (letter) setShift(false)
             }
+            if (letter) letterButtons.add(button to key)
         }
-        if (includeShift) addKey(row, "⌫", 1.45f) {
-            currentInputConnection?.deleteSurroundingText(1, 0)
-            refreshSuggestionRow()
-        }
+        if (includeShift) addKey(row, "⌫", 1.45f) { deleteBackward() }
         keyboardRoot.addView(row, rowParams(keyHeight, inset))
     }
 
@@ -268,13 +292,15 @@ class MyKeyboardService : InputMethodService() {
             keys.forEach { key -> addKey(row, key, 1f) { commit(key) } }
             keyboardRoot.addView(row, rowParams(keyHeight))
         }
+        val type = currentInputEditorInfo?.inputType ?: 0
+        if (type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_PHONE) {
+            addKeyRow(listOf("+", "*", "#"), 1f)
+        }
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        addKey(controls, "⌫", 1f) {
-            currentInputConnection?.deleteSurroundingText(1, 0)
-        }
+        addKey(controls, "⌫", 1f) { deleteBackward() }
         addKey(controls, "↵", 1f) { sendEnter() }
         keyboardRoot.addView(controls, rowParams(keyHeight))
     }
@@ -303,7 +329,7 @@ class MyKeyboardService : InputMethodService() {
         compact: Boolean = false,
         longAction: (() -> Unit)? = null,
         action: () -> Unit
-    ) {
+    ): Button {
         val special = label in listOf("⌫", "⇧", "↑", "↵", "?123", "ABC", "EN", "RU", "📋", "😊", "⌄", "⚙")
         val keyColor = keyBackgroundColor(special)
         val textColor = when {
@@ -327,8 +353,7 @@ class MyKeyboardService : InputMethodService() {
             setTextColor(textColor)
             background = GradientDrawable().apply {
                 setColor(keyColor)
-                val presetRadius = when (keyboardStyle) { 0 -> 11; 1 -> 6; else -> 9 }
-                cornerRadius = dp(if (compact) 9 else if (colorTheme == 0) presetRadius else keyRadius).toFloat()
+                cornerRadius = dp(if (compact) 9 else keyRadius).toFloat()
                 val stroke = when {
                     darkTheme -> Color.rgb(64, 70, 82)
                     colorTheme != 0 -> Color.rgb(213, 219, 228)
@@ -377,19 +402,30 @@ class MyKeyboardService : InputMethodService() {
                 }
             }
         }
-        row.addView(button, LinearLayout.LayoutParams(0, dp(if (compact) 32 else keyHeight), weight).apply {
+        row.addView(button, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, weight).apply {
             val gap = if (compact) 2 else keySpacing
             setMargins(dp(gap), dp(gap), dp(gap), dp(gap))
         })
+        return button
     }
 
-    private fun deletePreviousWord() {
-        val before = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString().orEmpty()
-        val trimmed = before.dropLastWhile { it.isWhitespace() }
-        val wordLength = trimmed.takeLastWhile { it.isLetterOrDigit() || it == '_' }.length
-        val deleteCount = if (wordLength > 0) before.length - trimmed.length + wordLength else 1
-        currentInputConnection?.deleteSurroundingText(deleteCount.coerceAtLeast(1), 0)
-        refreshSuggestionRow()
+    private fun deleteBackward() {
+        val connection = currentInputConnection ?: return
+        if (!connection.getSelectedText(0).isNullOrEmpty()) {
+            connection.commitText("", 1)
+            return
+        }
+        val before = connection.getTextBeforeCursor(32, 0)?.toString().orEmpty()
+        if (before.isEmpty()) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            return
+        }
+        // Удаляем символ целиком, чтобы не разрезать эмодзи
+        val boundaries = BreakIterator.getCharacterInstance()
+        boundaries.setText(before)
+        boundaries.last()
+        val start = boundaries.previous().coerceAtLeast(0)
+        connection.deleteSurroundingText(before.length - start, 0)
     }
 
     private fun keyboardBackgroundColor(): Int = when {
@@ -440,8 +476,16 @@ class MyKeyboardService : InputMethodService() {
     }
 
     private fun sendEnter() {
-        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        val options = currentInputEditorInfo?.imeOptions ?: 0
+        val action = options and EditorInfo.IME_MASK_ACTION
+        if (options and EditorInfo.IME_FLAG_NO_ENTER_ACTION == 0 &&
+            action != EditorInfo.IME_ACTION_NONE &&
+            action != EditorInfo.IME_ACTION_UNSPECIFIED
+        ) {
+            currentInputConnection?.performEditorAction(action)
+        } else {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

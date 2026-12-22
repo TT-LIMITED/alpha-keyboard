@@ -211,6 +211,7 @@ class MainActivity : Activity() {
             isChecked = prefs.getBoolean(key, defaultValue)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean(key, checked).apply()
+                if (key == "default_english") prefs.edit().remove("current_english").apply()
                 if (key == "dark_theme") {
                     dark = checked
                     buildSettings()
